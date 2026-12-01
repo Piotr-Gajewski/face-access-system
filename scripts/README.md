@@ -67,7 +67,7 @@ The script turns on CodeQL [default setup](https://docs.github.com/en/code-secur
 
 `CODEQL_LANGUAGES` lists the languages that must be analysed. The check fails when one of them is missing, for example when GitHub could not add a new language and went back to the previous configuration. A language that is analysed but not listed is marked with ●.
 
-Turning on default setup starts a first analysis in the background. Until it ends, the check marks CodeQL with ● and shows the link to the run; run `--check` again afterwards.
+The script changes the setup only when its state or query suite differs from the target, because every change starts a setup run in the background, and GitHub refuses another change while one runs. During that run the API can already report the new state but no languages yet. So after a change, the script marks CodeQL with ● and shows the link to the run instead of checking it; run `--check` again when the run has finished.
 
 ### Required CI checks
 

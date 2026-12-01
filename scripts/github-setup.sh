@@ -240,9 +240,14 @@ if apply; then
     | gh api -X PUT "repos/$REPO/actions/permissions" --input - --silent
   jq -n --arg p "$WORKFLOW_TOKEN_PERMISSIONS" --argjson a "$WORKFLOW_CAN_APPROVE_PRS" '{default_workflow_permissions:$p, can_approve_pull_request_reviews:$a}' \
     | gh api -X PUT "repos/$REPO/actions/permissions/workflow" --input - --silent
-  # 202 with a run: the change is applied by an analysis that runs in the background
-  CODEQL_RUN=$(jq -n --arg q "$CODEQL_QUERY_SUITE" '{state:"configured", query_suite:$q}' \
-    | gh api -X PATCH "repos/$REPO/code-scanning/default-setup" --input - --jq '.run_url // empty')
+  # Only when something differs: each change starts a setup run in the background, and a second
+  # change while one is running is refused (409).
+  CS=$(gh api "repos/$REPO/code-scanning/default-setup" 2>/dev/null)
+  if [[ "$(jq -r '.state' <<<"$CS")" != configured || "$(jq -r '.query_suite' <<<"$CS")" != "$CODEQL_QUERY_SUITE" ]]; then
+    CODEQL_CHANGED=true
+    CODEQL_RUN=$(jq -n --arg q "$CODEQL_QUERY_SUITE" '{state:"configured", query_suite:$q}' \
+      | gh api -X PATCH "repos/$REPO/code-scanning/default-setup" --input - --jq '.run_url // empty')
+  fi
 fi
 R=$(gh api "repos/$REPO")
 chk() { check_eq "$(jq -r "$1" <<<"$R")" "$2" "$3"; }
@@ -275,15 +280,16 @@ CS_STATE=unreadable; CS_SUITE=""
 if CS=$(gh api "repos/$REPO/code-scanning/default-setup" 2>/dev/null); then
   CS_STATE=$(jq -r '.state' <<<"$CS"); CS_SUITE=$(jq -r '.query_suite' <<<"$CS")
 fi
-if [[ -n "${CODEQL_RUN:-}" && ( "$CS_STATE" != configured || "$CS_SUITE" != "$CODEQL_QUERY_SUITE" ) ]]; then
-  manual "CodeQL default setup is being applied by $CODEQL_RUN; run --check when it has finished"
+if ${CODEQL_CHANGED:-false}; then
+  # While the setup run works, the API can already say "configured" but list no languages yet.
+  manual "CodeQL default setup was just changed and is applied by a run in the background (${CODEQL_RUN:-see the Actions tab}); run --check when it has finished"
 else
   check_eq "$CS_STATE" configured "CodeQL default setup"
   check_eq "$CS_SUITE" "$CODEQL_QUERY_SUITE" "CodeQL query suite: $CODEQL_QUERY_SUITE"
 fi
 # Only when configured: otherwise .languages are just the detected ones and nothing is analysed.
 # GitHub may analyse more languages than listed (it adds new ones itself), but never fewer.
-if [[ "$CS_STATE" == configured ]]; then
+if [[ "$CS_STATE" == configured ]] && ! ${CODEQL_CHANGED:-false}; then
   for lang in "${CODEQL_LANGUAGES[@]}"; do
     if jq -e --arg l "$lang" '.languages | index($l)' <<<"$CS" >/dev/null; then
       ok "CodeQL analyses $lang"
