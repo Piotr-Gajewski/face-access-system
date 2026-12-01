@@ -2,7 +2,7 @@
 
 ## github-setup.sh
 
-Describes the GitHub configuration of this repository as code: repository settings, GitHub Actions permissions, the `main` ruleset with its required CI checks, labels, milestones and the [project board](https://github.com/users/Piotr-Gajewski/projects/2). The target state is at the top of the script; change it there, in a pull request, not in the GitHub interface.
+Describes the GitHub configuration of this repository as code: repository settings, GitHub Actions permissions, CodeQL code scanning, the `main` ruleset with its required CI checks, labels, milestones and the [project board](https://github.com/users/Piotr-Gajewski/projects/2). The target state is at the top of the script; change it there, in a pull request, not in the GitHub interface.
 
 | Command | Effect |
 |---|---|
@@ -60,6 +60,14 @@ If the board cannot be read during a run, the script stops instead of going on, 
 ### Board workflows
 
 Changing the board can switch its workflows off without a message. The script reads the state of every workflow before the first change and again at the end, and reports each one that was switched off or disappeared. Turn it on again by hand.
+
+### CodeQL
+
+The script turns on CodeQL [default setup](https://docs.github.com/en/code-security/code-scanning/enabling-code-scanning/configuring-default-setup-for-code-scanning) with the query suite in `CODEQL_QUERY_SUITE`. It does not choose the languages: GitHub analyses the CodeQL languages it detects and adds new ones by itself. Sending a fixed list would drop a language that GitHub added, so the script never sends one.
+
+`CODEQL_LANGUAGES` lists the languages that must be analysed. The check fails when one of them is missing, for example when GitHub could not add a new language and went back to the previous configuration. A language that is analysed but not listed is marked with ●.
+
+The script changes the setup only when its state or query suite differs from the target, because every change starts a setup run in the background, and GitHub refuses another change while one runs. During that run the API can already report the new state but no languages yet. So after a change, the script marks CodeQL with ● and shows the link to the run instead of checking it; run `--check` again when the run has finished.
 
 ### Required CI checks
 
