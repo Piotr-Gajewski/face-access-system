@@ -70,6 +70,13 @@ The first run downloads the hook tools into `~/.cache/pre-commit` and takes a fe
 - **Least privilege:** the workflow sets `permissions: {}` and each job asks only for what it needs. Checkout uses `persist-credentials: false`. The repository default for the token is read-only (`scripts/github-setup.sh`).
 - Tools downloaded outside an action are pinned too: a fixed version, checked against its SHA-256 checksum.
 
+### Code scanning
+
+[CodeQL](https://codeql.github.com/) looks for security bugs in the code and in the workflows. It runs in GitHub's default setup, not in `ci.yml`: on every pull request, on every push to `main` and once a week. It uses the extended query suite, which adds queries with slightly lower precision to the default ones. Its result shows on the pull request as a separate check, which is not required. The setup is in [`scripts/github-setup.sh`](scripts/github-setup.sh) ([README](scripts/README.md#codeql)).
+
+- **A new component in Java, Python or TypeScript** adds its CodeQL language (`java-kotlin`, `python`, `javascript-typescript`) to `CODEQL_LANGUAGES` in the setup script, in the same pull request. GitHub starts analysing a new language by itself, but if that fails it goes back to the old configuration without notice; `bash scripts/github-setup.sh --check` then shows the language as missing.
+- **Alerts** are in the *Security* tab. Fix an alert, or dismiss it with a reason and a comment that says why it does not apply. Never dismiss an alert without a comment.
+
 ### Dependency updates
 
 Dependabot ([`.github/dependabot.yml`](.github/dependabot.yml)) checks GitHub Actions and pre-commit hooks every week and opens one grouped pull request per ecosystem. A new release waits 7 days before it is proposed.

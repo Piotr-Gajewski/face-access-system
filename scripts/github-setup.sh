@@ -86,6 +86,13 @@ ACTIONS_SHA_PINNING=true
 WORKFLOW_TOKEN_PERMISSIONS="read"
 WORKFLOW_CAN_APPROVE_PRS=false
 
+# CodeQL code scanning in default setup (no workflow file in the repository).
+# GitHub picks the languages it detects and adds new ones by itself, so the script never sends
+# or removes languages. CODEQL_LANGUAGES are the languages that must be analysed: a component in
+# Java, Python or TypeScript adds its language here (java-kotlin, python, javascript-typescript).
+CODEQL_QUERY_SUITE="extended"            # default queries plus ones with slightly lower precision
+CODEQL_LANGUAGES=(actions)
+
 # protection of the default branch (ruleset)
 RULESET_NAME="Protect main"
 # Required CI checks (job names). `ci` summarises all jobs of .github/workflows/ci.yml.
@@ -233,6 +240,9 @@ if apply; then
     | gh api -X PUT "repos/$REPO/actions/permissions" --input - --silent
   jq -n --arg p "$WORKFLOW_TOKEN_PERMISSIONS" --argjson a "$WORKFLOW_CAN_APPROVE_PRS" '{default_workflow_permissions:$p, can_approve_pull_request_reviews:$a}' \
     | gh api -X PUT "repos/$REPO/actions/permissions/workflow" --input - --silent
+  # 202 with a run: the change is applied by an analysis that runs in the background
+  CODEQL_RUN=$(jq -n --arg q "$CODEQL_QUERY_SUITE" '{state:"configured", query_suite:$q}' \
+    | gh api -X PATCH "repos/$REPO/code-scanning/default-setup" --input - --jq '.run_url // empty')
 fi
 R=$(gh api "repos/$REPO")
 chk() { check_eq "$(jq -r "$1" <<<"$R")" "$2" "$3"; }
@@ -261,6 +271,29 @@ check_eq "$(jq -r '.sha_pinning_required' <<<"$AP")" "$ACTIONS_SHA_PINNING" "Act
 WP=$(gh api "repos/$REPO/actions/permissions/workflow")
 check_eq "$(jq -r '.default_workflow_permissions' <<<"$WP")" "$WORKFLOW_TOKEN_PERMISSIONS" "Default workflow token: $WORKFLOW_TOKEN_PERMISSIONS"
 check_eq "$(jq -r '.can_approve_pull_request_reviews' <<<"$WP")" "$WORKFLOW_CAN_APPROVE_PRS" "GitHub Actions can approve pull requests: $WORKFLOW_CAN_APPROVE_PRS"
+CS_STATE=unreadable; CS_SUITE=""
+if CS=$(gh api "repos/$REPO/code-scanning/default-setup" 2>/dev/null); then
+  CS_STATE=$(jq -r '.state' <<<"$CS"); CS_SUITE=$(jq -r '.query_suite' <<<"$CS")
+fi
+if [[ -n "${CODEQL_RUN:-}" && ( "$CS_STATE" != configured || "$CS_SUITE" != "$CODEQL_QUERY_SUITE" ) ]]; then
+  manual "CodeQL default setup is being applied by $CODEQL_RUN; run --check when it has finished"
+else
+  check_eq "$CS_STATE" configured "CodeQL default setup"
+  check_eq "$CS_SUITE" "$CODEQL_QUERY_SUITE" "CodeQL query suite: $CODEQL_QUERY_SUITE"
+fi
+# Only when configured: otherwise .languages are just the detected ones and nothing is analysed.
+# GitHub may analyse more languages than listed (it adds new ones itself), but never fewer.
+if [[ "$CS_STATE" == configured ]]; then
+  for lang in "${CODEQL_LANGUAGES[@]}"; do
+    if jq -e --arg l "$lang" '.languages | index($l)' <<<"$CS" >/dev/null; then
+      ok "CodeQL analyses $lang"
+    else
+      bad "CodeQL does not analyse $lang"
+    fi
+  done
+  EXTRA_L=$(jq -r '.languages[]' <<<"$CS" | grep -vxF "$(printf '%s\n' "${CODEQL_LANGUAGES[@]}")" | paste -sd',' || true)
+  [[ -z "$EXTRA_L" ]] || manual "CodeQL also analyses $EXTRA_L: add it to CODEQL_LANGUAGES (CONTRIBUTING.md)"
+fi
 
 # ----------------------------------------------------------------------
 step "1b. Protection of main (ruleset)"
