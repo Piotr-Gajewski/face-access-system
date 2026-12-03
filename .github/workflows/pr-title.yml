@@ -1,0 +1,37 @@
+# Checks that the pull request title follows Conventional Commits. Overview: CONTRIBUTING.md, "Commits".
+#
+# A workflow of its own, not a job in ci.yml: it also runs when the title is edited, and an edit
+# must not re-run the whole CI. `pr-title` is a required check in the main ruleset next to `ci`.
+name: PR title
+
+on:
+  pull_request:
+    # synchronize: a required check must report on every new head commit.
+    # edited also fires when only the description changes; the job is not skipped then, because a
+    # skipped run would count as passed on the same commit.
+    types: [opened, edited, synchronize, reopened]
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  pr-title:
+    name: pr-title
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The title is text from whoever opened the pull request: it reaches the script only through
+      # the environment, never through ${{ }} inside the shell code.
+      - name: Check the title
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: bash scripts/check-pr-title.sh

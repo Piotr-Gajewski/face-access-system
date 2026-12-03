@@ -1,0 +1,35 @@
+# Prepares releases. Overview: CONTRIBUTING.md, "Releases".
+#
+# After every push to main, release-please reads the commits since the last release and opens or
+# updates one release pull request with CHANGELOG.md and the next SemVer version
+# (release-please-config.json). When that pull request is merged, it tags the release and
+# publishes a GitHub release.
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+# Runs one after another, so two pushes in a row never edit the release pull request at once.
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  release-please:
+    name: release-please
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # The permissions release-please-action documents: tags and releases (contents), its
+    # `autorelease:` labels (issues) and the release pull request (pull-requests). Opening the
+    # pull request also needs the repository setting set by scripts/github-setup.sh.
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    steps:
+      # Uses GITHUB_TOKEN, so workflows on the release pull request wait for approval
+      # (CONTRIBUTING.md, "Releases").
+      - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7  # v5.0.0

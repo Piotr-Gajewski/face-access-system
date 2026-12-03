@@ -14,7 +14,7 @@ One ticket = one branch = one pull request. Nothing is pushed directly to `main`
 2. **Create a branch** linked to the issue: `gh issue develop <number> --checkout`.
 3. **Make small commits** in the [Conventional Commits](#commits) format. Tests are written together with the code.
 4. **Open a draft pull request** with `Closes #<number>` in the description. Say what changed, why, and how it was tested.
-5. **Review:** the author reads every changed file, the required `ci` check passes ([Continuous integration](#continuous-integration)) and all review threads are resolved.
+5. **Review:** the author reads every changed file, the required checks `ci` and `pr-title` pass ([Continuous integration](#continuous-integration)) and all review threads are resolved.
 6. **Squash merge:** only the repository owner merges. The branch is deleted automatically.
 
 A pull request contains only what its ticket asks for. Anything else becomes a new issue.
@@ -63,9 +63,11 @@ The first run downloads the hook tools into `~/.cache/pre-commit` and takes a fe
 |---|---|
 | `pre-commit` | `pre-commit run --all-files`: the same hooks and versions as on your machine. |
 | `gitleaks (history)` | Scans every commit for secrets. The pre-commit hook sees only staged changes, and the commits of a pull request stay on GitHub after a squash merge. |
+| `script tests` | Tests of the repository scripts, such as the pull request title check. |
 | `ci` | Always runs and fails if any other job failed or was cancelled. |
 
-- **Only `ci` is a required check** in the `main` ruleset. A job skipped by a path filter would never report, and a pull request that requires it would wait forever. A new job is added to `needs` of `ci`, not to the ruleset.
+- **`ci` is the required check of this workflow** in the `main` ruleset. A job skipped by a path filter would never report, and a pull request that requires it would wait forever. A new job is added to `needs` of `ci`, not to the ruleset.
+- **`pr-title` is the other required check.** [`.github/workflows/pr-title.yml`](.github/workflows/pr-title.yml) checks the pull request title ([Commits](#commits)). It is a workflow of its own because it also runs when the title or description is edited, and that must not re-run all of CI.
 - **Actions are pinned to full commit SHAs** with the version in a comment (`uses: owner/action@<sha>  # vX.Y.Z`). A tag can be moved to other code, as in the Trivy supply chain attack in March 2026. The repository setting that requires SHA pinning is on, so a workflow that uses an action by tag fails.
 - **Least privilege:** the workflow sets `permissions: {}` and each job asks only for what it needs. Checkout uses `persist-credentials: false`. The repository default for the token is read-only (`scripts/github-setup.sh`).
 - Tools downloaded outside an action are pinned too: a fixed version, checked against its SHA-256 checksum.
@@ -89,7 +91,7 @@ Review such a pull request like any other:
 
 ## Commits
 
-Commits and pull request titles follow [Conventional Commits](https://www.conventionalcommits.org/): `type(scope): description`. The scope is optional.
+Commits and pull request titles follow [Conventional Commits](https://www.conventionalcommits.org/): `type(scope): description`. The scope is optional; it uses lower-case letters, digits and hyphens, e.g. `feat(access-service): add audit log`. A `!` before the colon marks a breaking change: `feat(api)!: drop the old protocol`.
 
 | Type | Use for |
 |---|---|
@@ -104,8 +106,30 @@ Commits and pull request titles follow [Conventional Commits](https://www.conven
 | `chore` | other maintenance |
 | `revert` | reverting an earlier commit |
 
-- The pull request title and description become the commit on `main`, so write them for the project history.
+- The pull request title and description become the commit on `main`, so write them for the project history. The title also sets the next version and the changelog entry ([Releases](#releases)).
+- The required `pr-title` check fails when the title does not follow this format ([`scripts/check-pr-title.sh`](scripts/check-pr-title.sh)). Edit the title and the check runs again. Rename GitHub's default revert title (`Revert "..."`) to `revert: ...`.
 - Commits must be signed; `main` rejects unsigned commits.
+
+## Releases
+
+Versions follow [SemVer](https://semver.org/) and start at 0.1.0. [release-please](https://github.com/googleapis/release-please) prepares each release from the commits on `main` ([`.github/workflows/release-please.yml`](.github/workflows/release-please.yml), configuration in [`release-please-config.json`](release-please-config.json)).
+
+| Commit type | Next version before 1.0.0 | From 1.0.0 |
+|---|---|---|
+| `feat` | minor (0.1.0 → 0.2.0) | minor |
+| `fix`, `perf` and the other types | patch (0.1.0 → 0.1.1) | patch |
+| `!` or a `BREAKING CHANGE:` footer | minor | major |
+
+Every type has its own section in `CHANGELOG.md`, so every merged pull request is listed there.
+
+How a release is made:
+
+1. After each merge to `main`, release-please opens or updates one release pull request, `chore(main): release X.Y.Z`. It changes `CHANGELOG.md`, `version.txt` and `.release-please-manifest.json`. Do not edit it by hand: it is rewritten after the next merge.
+2. Workflows on a pull request opened or updated with the workflow token wait for approval. In the release pull request, select *Approve workflows to run*. Repeat it after each update of the release pull request.
+3. When you want a release, check the version and the changelog, and squash merge the pull request like any other, after `ci` and `pr-title` pass.
+4. release-please then creates the tag `vX.Y.Z` and a GitHub release with the changelog of that version.
+
+To release a version other than the computed one, add a `Release-As: X.Y.Z` footer to the description of a pull request before merging it (the description becomes the commit message).
 
 ## Tickets
 

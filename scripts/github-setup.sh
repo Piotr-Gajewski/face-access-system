@@ -40,6 +40,9 @@ LABELS=(
   "type: spike|F9D0C4|Time-boxed research or proof of concept"
   "security|000000|Security-relevant change"
   "blocked|E99695|Waiting for something outside the ticket"
+  # release-please creates and uses these names; listed so they keep a colour and a description
+  "autorelease: pending|FEF2C0|Release pull request not merged yet (release-please)"
+  "autorelease: tagged|0E8A16|Release pull request merged and tagged (release-please)"
 )
 
 # title|description
@@ -80,11 +83,14 @@ Planning board for a master'\''s thesis project: a spoof-resistant face recognit
 - **Rules in full:** [CONTRIBUTING.md](https://github.com/Piotr-Gajewski/face-access-system/blob/main/CONTRIBUTING.md), with the [Definition of Done](https://github.com/Piotr-Gajewski/face-access-system/blob/main/CONTRIBUTING.md#definition-of-done).'
 
 # GitHub Actions: actions must be pinned to a full commit SHA; the workflow token is read-only
-# by default and cannot approve pull requests (a workflow asks for more in its `permissions`).
+# by default (a workflow asks for more in its `permissions`).
 ACTIONS_ALLOWED="all"
 ACTIONS_SHA_PINNING=true
 WORKFLOW_TOKEN_PERMISSIONS="read"
-WORKFLOW_CAN_APPROVE_PRS=false
+# release-please opens the release pull request with the workflow token. GitHub has one setting for
+# creating AND approving pull requests, so workflows could also approve them. That unlocks nothing
+# here: the ruleset requires no approvals and only the owner merges (scripts/README.md).
+WORKFLOW_CAN_CREATE_AND_APPROVE_PRS=true
 
 # CodeQL code scanning in default setup (no workflow file in the repository).
 # GitHub picks the languages it detects and adds new ones by itself, so the script never sends
@@ -95,8 +101,9 @@ CODEQL_LANGUAGES=(actions)
 
 # protection of the default branch (ruleset)
 RULESET_NAME="Protect main"
-# Required CI checks (job names). `ci` summarises all jobs of .github/workflows/ci.yml.
-REQUIRED_CHECKS=(ci)
+# Required CI checks (job names). `ci` summarises all jobs of .github/workflows/ci.yml;
+# `pr-title` (.github/workflows/pr-title.yml) is separate because it also runs on title edits.
+REQUIRED_CHECKS=(ci pr-title)
 # The checks must come from this app (GitHub Actions), so no other token can report them as passed.
 CHECKS_APP_ID=15368
 
@@ -238,7 +245,7 @@ if apply; then
   jq -n '$ARGS.positional | {names:.}' --args "${TOPICS[@]}" | gh api -X PUT "repos/$REPO/topics" --input - >/dev/null
   jq -n --arg a "$ACTIONS_ALLOWED" --argjson s "$ACTIONS_SHA_PINNING" '{enabled:true, allowed_actions:$a, sha_pinning_required:$s}' \
     | gh api -X PUT "repos/$REPO/actions/permissions" --input - --silent
-  jq -n --arg p "$WORKFLOW_TOKEN_PERMISSIONS" --argjson a "$WORKFLOW_CAN_APPROVE_PRS" '{default_workflow_permissions:$p, can_approve_pull_request_reviews:$a}' \
+  jq -n --arg p "$WORKFLOW_TOKEN_PERMISSIONS" --argjson a "$WORKFLOW_CAN_CREATE_AND_APPROVE_PRS" '{default_workflow_permissions:$p, can_approve_pull_request_reviews:$a}' \
     | gh api -X PUT "repos/$REPO/actions/permissions/workflow" --input - --silent
   # Only when something differs: each change starts a setup run in the background, and a second
   # change while one is running is refused (409).
@@ -275,7 +282,7 @@ check_eq "$(jq -r '.allowed_actions' <<<"$AP")" "$ACTIONS_ALLOWED" "Allowed acti
 check_eq "$(jq -r '.sha_pinning_required' <<<"$AP")" "$ACTIONS_SHA_PINNING" "Actions must be pinned to a full commit SHA: $ACTIONS_SHA_PINNING"
 WP=$(gh api "repos/$REPO/actions/permissions/workflow")
 check_eq "$(jq -r '.default_workflow_permissions' <<<"$WP")" "$WORKFLOW_TOKEN_PERMISSIONS" "Default workflow token: $WORKFLOW_TOKEN_PERMISSIONS"
-check_eq "$(jq -r '.can_approve_pull_request_reviews' <<<"$WP")" "$WORKFLOW_CAN_APPROVE_PRS" "GitHub Actions can approve pull requests: $WORKFLOW_CAN_APPROVE_PRS"
+check_eq "$(jq -r '.can_approve_pull_request_reviews' <<<"$WP")" "$WORKFLOW_CAN_CREATE_AND_APPROVE_PRS" "GitHub Actions can create and approve pull requests: $WORKFLOW_CAN_CREATE_AND_APPROVE_PRS"
 CS_STATE=unreadable; CS_SUITE=""
 if CS=$(gh api "repos/$REPO/code-scanning/default-setup" 2>/dev/null); then
   CS_STATE=$(jq -r '.state' <<<"$CS"); CS_SUITE=$(jq -r '.query_suite' <<<"$CS")
