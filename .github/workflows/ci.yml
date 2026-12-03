@@ -79,13 +79,27 @@ jobs:
       - name: Scan the whole history
         run: gitleaks git --redact --no-banner --verbose .
 
+  script-tests:
+    name: script tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Test the pull request title check
+        run: bash scripts/tests/check-pr-title.test.sh
+
   ci:
-    # The only required check in the main ruleset. It always runs and fails if any job above
-    # did not succeed, so new jobs (also ones skipped by path filters) need no ruleset change:
-    # add them to `needs`.
+    # The required check of this workflow in the main ruleset (pr-title.yml adds the other one).
+    # It always runs and fails if any job above did not succeed, so new jobs (also ones skipped by
+    # path filters) need no ruleset change: add them to `needs`.
     name: ci
     if: always()
-    needs: [pre-commit, gitleaks-history]
+    needs: [pre-commit, gitleaks-history, script-tests]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: {}
