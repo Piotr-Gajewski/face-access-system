@@ -1,5 +1,19 @@
 # Scripts
 
+## check-pr-title.sh
+
+Checks that a pull request title follows Conventional Commits ([CONTRIBUTING.md](../CONTRIBUTING.md#commits)). The `pr-title` workflow runs it on every pull request.
+
+```sh
+PR_TITLE="feat(web): add login page" bash scripts/check-pr-title.sh
+bash scripts/check-pr-title.sh --list-types
+bash scripts/tests/check-pr-title.test.sh   # tests; also run by the `script tests` CI job
+```
+
+The title is read from the `PR_TITLE` environment variable only. It is text from whoever opened the pull request, so the workflow never pastes it into shell code, where it could run as a command. Exit codes: 0 valid, 1 invalid, 2 wrong arguments.
+
+The allowed types are in `TYPES` at the top of the script. The tests fail if the pull request template, the table in `CONTRIBUTING.md` or `changelog-sections` in `release-please-config.json` list different ones.
+
 ## github-setup.sh
 
 Describes the GitHub configuration of this repository as code: repository settings, GitHub Actions permissions, CodeQL code scanning, the `main` ruleset with its required CI checks, labels, milestones and the [project board](https://github.com/users/Piotr-Gajewski/projects/2). The target state is at the top of the script; change it there, in a pull request, not in the GitHub interface.
@@ -69,9 +83,22 @@ The script turns on CodeQL [default setup](https://docs.github.com/en/code-secur
 
 The script changes the setup only when its state or query suite differs from the target, because every change starts a setup run in the background, and GitHub refuses another change while one runs. During that run the API can already report the new state but no languages yet. So after a change, the script marks CodeQL with ● and shows the link to the run instead of checking it; run `--check` again when the run has finished.
 
+### Pull requests from GitHub Actions
+
+release-please opens the release pull request with the workflow token (`GITHUB_TOKEN`). GitHub allows this only when the repository setting *Allow GitHub Actions to create and approve pull requests* is on (`WORKFLOW_CAN_CREATE_AND_APPROVE_PRS`, the API field `can_approve_pull_request_reviews`). GitHub has no setting for creating pull requests alone.
+
+So any workflow that is given `pull-requests: write` could also approve a pull request. In this repository that unlocks nothing: the ruleset requires no approvals, `ci` and `pr-title` must still pass, and only the owner merges. Only the release-please job asks for `pull-requests: write`; every other job starts from `permissions: {}`. If the ruleset ever requires approvals, turn this setting off and give release-please a GitHub App token instead.
+
+The labels `autorelease: pending` and `autorelease: tagged` are in `LABELS` because release-please uses them to find its pull requests; without them, the check would report them as extra labels.
+
 ### Required CI checks
 
-`REQUIRED_CHECKS` lists the jobs that must pass before a pull request can be merged. It holds only `ci`, the job that summarises all others ([CONTRIBUTING.md](../CONTRIBUTING.md#continuous-integration)), so a new CI job needs no change here. Each check must be reported by the GitHub Actions app (`CHECKS_APP_ID`), so no other token can mark it as passed.
+`REQUIRED_CHECKS` lists the jobs that must pass before a pull request can be merged:
+
+- `ci` summarises all jobs of `ci.yml` ([CONTRIBUTING.md](../CONTRIBUTING.md#continuous-integration)), so a new CI job needs no change here.
+- `pr-title` checks the pull request title ([CONTRIBUTING.md](../CONTRIBUTING.md#commits)). It is a workflow of its own because it also runs when the title is edited, and that must not re-run all of CI.
+
+Each check must be reported by the GitHub Actions app (`CHECKS_APP_ID`), so no other token can mark it as passed.
 
 The script writes the checks into a new ruleset and into the existing one. In the existing ruleset it replaces only the `required_status_checks` rule and sends all other rules back unchanged, so the result does not depend on whether the API merges the list of rules or replaces it.
 
