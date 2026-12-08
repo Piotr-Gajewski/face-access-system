@@ -1,3 +1,11 @@
+<!--
+Title: type(scope): description, e.g. feat(web): add login page. The scope and a ! for a breaking
+change are optional. The title becomes the commit on main and the changelog entry, and a check fails
+if it does not follow the format.
+
+Allowed types: `feat`, `fix`, `docs`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`
+-->
+
 ## Summary
 
 <!-- What does this change do and why? One or two sentences. -->
