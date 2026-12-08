@@ -124,7 +124,7 @@ Every type has its own section in `CHANGELOG.md`, so every merged pull request i
 
 How a release is made:
 
-1. After each merge to `main`, release-please opens or updates one release pull request, `chore(main): release X.Y.Z`. It changes `CHANGELOG.md`, `version.txt` and `.release-please-manifest.json`. Do not edit it by hand: it is rewritten after the next merge.
+1. After each merge to `main`, release-please opens or updates one release pull request, `chore(main): release X.Y.Z`. It changes `CHANGELOG.md` and `.release-please-manifest.json`, which holds the current version. Do not edit it by hand: it is rewritten after the next merge.
 2. Workflows on a pull request opened or updated with the workflow token wait for approval. In the release pull request, select *Approve workflows to run*. Repeat it after each update of the release pull request.
 3. When you want a release, check the version and the changelog, and squash merge the pull request like any other, after `ci` and `pr-title` pass.
 4. release-please then creates the tag `vX.Y.Z` and a GitHub release with the changelog of that version.
