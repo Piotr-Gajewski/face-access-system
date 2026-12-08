@@ -99,6 +99,10 @@ WORKFLOW_CAN_CREATE_AND_APPROVE_PRS=true
 CODEQL_QUERY_SUITE="extended"            # default queries plus ones with slightly lower precision
 CODEQL_LANGUAGES=(actions)
 
+# GitHub Actions secrets that must exist. The API shows only their names; the values are set by hand
+# (scripts/README.md). SONAR_TOKEN: SonarQube Cloud analysis in ci.yml.
+REQUIRED_SECRETS=(SONAR_TOKEN)
+
 # protection of the default branch (ruleset)
 RULESET_NAME="Protect main"
 # Required CI checks (job names). `ci` summarises all jobs of .github/workflows/ci.yml;
@@ -106,6 +110,12 @@ RULESET_NAME="Protect main"
 REQUIRED_CHECKS=(ci pr-title)
 # The checks must come from this app (GitHub Actions), so no other token can report them as passed.
 CHECKS_APP_ID=15368
+# Merging waits for the CodeQL results of the pull request and is blocked by alerts at or above these
+# levels (rule `code_scanning`). Alerts: none|errors|errors_and_warnings|all; security alerts:
+# none|critical|high_or_higher|medium_or_higher|all.
+CODE_SCANNING_TOOL="CodeQL"
+CODE_SCANNING_ALERTS="errors"
+CODE_SCANNING_SECURITY_ALERTS="high_or_higher"
 
 # board workflows that must be enabled (names as shown by GitHub)
 REQUIRED_WORKFLOWS=("Auto-add to project" "Item added to project" "Pull request linked to issue" "Item closed" "Item reopened" "Pull request merged")
@@ -307,6 +317,18 @@ if [[ "$CS_STATE" == configured ]] && ! ${CODEQL_CHANGED:-false}; then
   EXTRA_L=$(jq -r '.languages[]' <<<"$CS" | grep -vxF "$(printf '%s\n' "${CODEQL_LANGUAGES[@]}")" | paste -sd',' || true)
   [[ -z "$EXTRA_L" ]] || manual "CodeQL also analyses $EXTRA_L: add it to CODEQL_LANGUAGES (CONTRIBUTING.md)"
 fi
+# The script never sets secret values: they must not be in the repository or in this script.
+if GOT_SECRETS=$(gh api --paginate "repos/$REPO/actions/secrets" --jq '.secrets[].name' 2>/dev/null); then
+  for s in "${REQUIRED_SECRETS[@]}"; do
+    if grep -qxF "$s" <<<"$GOT_SECRETS"; then
+      ok "Actions secret $s exists"
+    else
+      bad "Actions secret $s is missing: gh secret set $s (scripts/README.md)"
+    fi
+  done
+else
+  bad "Could not read the Actions secrets"
+fi
 
 # ----------------------------------------------------------------------
 step "1b. Protection of main (ruleset)"
@@ -318,9 +340,17 @@ checks_of() {
   jq -r '[.[] | "\(.context) (app \(.integration_id // "any"))"] | sort | join(", ")'
 }
 WANT_CHECKS=$(checks_of <<<"$CHECKS_JSON")
+SCAN_TOOLS=$(jq -n --arg t "$CODE_SCANNING_TOOL" --arg a "$CODE_SCANNING_ALERTS" --arg s "$CODE_SCANNING_SECURITY_ALERTS" \
+  '[{tool:$t, alerts_threshold:$a, security_alerts_threshold:$s}]')
+SCAN_RULE=$(jq -c '[{type:"code_scanning", parameters:{code_scanning_tools:.}}]' <<<"$SCAN_TOOLS")
+# prints the code scanning tools of a ruleset (or of the target state) with their levels, sorted
+tools_of() {
+  jq -r '[.[] | "\(.tool) (alerts: \(.alerts_threshold), security alerts: \(.security_alerts_threshold))"] | sort | join(", ")'
+}
+WANT_TOOLS=$(tools_of <<<"$SCAN_TOOLS")
 RS_ID=$(gh api "repos/$REPO/rulesets" --jq ".[] | select(.name==\"$RULESET_NAME\") | .id" 2>/dev/null | head -1)
 if [[ -z "$RS_ID" ]] && apply; then
-  jq -n --arg n "$RULESET_NAME" --argjson checks "$CHECKS_RULE" '{
+  jq -n --arg n "$RULESET_NAME" --argjson checks "$CHECKS_RULE" --argjson scan "$SCAN_RULE" '{
     name:$n, target:"branch", enforcement:"active", bypass_actors:[],
     conditions:{ref_name:{include:["~DEFAULT_BRANCH"], exclude:[]}},
     rules:([
@@ -330,7 +360,7 @@ if [[ -z "$RS_ID" ]] && apply; then
         required_approving_review_count:0, dismiss_stale_reviews_on_push:false,
         require_code_owner_review:false, require_last_push_approval:false,
         required_review_thread_resolution:true, allowed_merge_methods:["squash"]}}
-    ] + $checks)
+    ] + $checks + $scan)
   }' | gh api -X POST "repos/$REPO/rulesets" --input - >/dev/null && echo "  (ruleset \"$RULESET_NAME\" created)"
   RS_ID=$(gh api "repos/$REPO/rulesets" --jq ".[] | select(.name==\"$RULESET_NAME\") | .id" | head -1)
 fi
@@ -339,12 +369,14 @@ if [[ -z "$RS_ID" ]]; then
 else
   RS=$(gh api "repos/$REPO/rulesets/$RS_ID")
   got_checks() { jq '[.rules[] | select(.type=="required_status_checks") | .parameters.required_status_checks[]]' <<<"$RS" | checks_of; }
-  # An existing ruleset gets the required checks of the target state. Only that rule is replaced;
-  # the PUT sends all other rules back unchanged, whether the API merges the list or replaces it.
-  if apply && [[ "$(got_checks)" != "$WANT_CHECKS" ]]; then
-    jq --argjson checks "$CHECKS_RULE" '{name, target, enforcement, bypass_actors, conditions,
-      rules: ([.rules[] | select(.type!="required_status_checks")] + $checks)}' <<<"$RS" \
-      | gh api -X PUT "repos/$REPO/rulesets/$RS_ID" --input - >/dev/null && echo "  (required CI checks updated)"
+  got_tools() { jq '[.rules[] | select(.type=="code_scanning") | .parameters.code_scanning_tools[]]' <<<"$RS" | tools_of; }
+  # An existing ruleset gets the required checks and the code scanning rule of the target state.
+  # Only those two rules are replaced; the PUT sends all other rules back unchanged, whether the
+  # API merges the list or replaces it.
+  if apply && [[ "$(got_checks)" != "$WANT_CHECKS" || "$(got_tools)" != "$WANT_TOOLS" ]]; then
+    jq --argjson checks "$CHECKS_RULE" --argjson scan "$SCAN_RULE" '{name, target, enforcement, bypass_actors, conditions,
+      rules: ([.rules[] | select(.type!="required_status_checks" and .type!="code_scanning")] + $checks + $scan)}' <<<"$RS" \
+      | gh api -X PUT "repos/$REPO/rulesets/$RS_ID" --input - >/dev/null && echo "  (required CI checks and code scanning rule updated)"
     RS=$(gh api "repos/$REPO/rulesets/$RS_ID")
   fi
   rs() { check_eq "$(jq -r "$1" <<<"$RS")" "$2" "$3"; }
@@ -366,6 +398,12 @@ else
     ok "Required CI checks: ${WANT_CHECKS:-none}"
   else
     bad "Required CI checks: expected ${WANT_CHECKS:-none}, found ${GOT_CHECKS:-none} - run the script without --check"
+  fi
+  GOT_TOOLS=$(got_tools)
+  if [[ "$GOT_TOOLS" == "$WANT_TOOLS" ]]; then
+    ok "Code scanning results block merging: $WANT_TOOLS"
+  else
+    bad "Code scanning results block merging: expected $WANT_TOOLS, found ${GOT_TOOLS:-none} - run the script without --check"
   fi
 fi
 

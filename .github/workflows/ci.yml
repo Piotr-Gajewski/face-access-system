@@ -93,10 +93,42 @@ jobs:
       - name: Test the pull request title check
         run: bash scripts/tests/check-pr-title.test.sh
 
+  sonarqube:
+    # Code quality analysis in SonarQube Cloud (sonar-project.properties). The quality gate result
+    # is reported on the pull request by the SonarQube Cloud app, not by this job: the job fails
+    # only if the analysis itself fails.
+    #
+    # Not in `needs` of `ci` yet, so an outage of SonarQube Cloud cannot block merging while there
+    # is no application code. With the first service skeleton it waits for the quality gate
+    # (sonar.qualitygate.wait=true) and joins `needs` (CONTRIBUTING.md, "Code quality").
+    #
+    # Pull requests from forks and from Dependabot get no Actions secrets, so they skip the analysis.
+    # A skipped job is not a failure.
+    name: sonarqube
+    if: >-
+      github.event_name == 'push' ||
+      (github.event.pull_request.head.repo.full_name == github.repository &&
+       github.event.pull_request.user.login != 'dependabot[bot]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          # The whole history lets SonarQube Cloud tell new code from old code (blame).
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Downloads the Sonar Scanner CLI and verifies its signature.
+      - uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16  # v8.5.1
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+
   ci:
     # The required check of this workflow in the main ruleset (pr-title.yml adds the other one).
-    # It always runs and fails if any job above did not succeed, so new jobs (also ones skipped by
-    # path filters) need no ruleset change: add them to `needs`.
+    # It always runs and fails if any job in `needs` did not succeed, so new jobs (also ones skipped
+    # by path filters) need no ruleset change: add them to `needs` (`sonarqube` is not there yet).
     name: ci
     if: always()
     needs: [pre-commit, gitleaks-history, script-tests]
