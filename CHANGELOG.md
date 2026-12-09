@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.1](https://github.com/Piotr-Gajewski/face-access-system/compare/v0.1.0...v0.1.1) (2026-12-09)
+
+
+### Continuous Integration
+
+* add an advisory AI review of pull requests ([#81](https://github.com/Piotr-Gajewski/face-access-system/issues/81)) ([0aca6b6](https://github.com/Piotr-Gajewski/face-access-system/commit/0aca6b6db7d88b037822677453a7053d564dd1e8))
+* add SonarQube Cloud analysis and block merging on CodeQL alerts ([#79](https://github.com/Piotr-Gajewski/face-access-system/issues/79)) ([323d3ba](https://github.com/Piotr-Gajewski/face-access-system/commit/323d3ba72b5cf1ee7776c4fc011a09237aae01e0))
+
 ## 0.1.0 (2026-12-08)
 
 
