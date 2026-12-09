@@ -93,6 +93,9 @@ jobs:
       - name: Test the pull request title check
         run: bash scripts/tests/check-pr-title.test.sh
 
+      - name: Test the AI review formatter
+        run: bash scripts/tests/format-ai-review.test.sh
+
   sonarqube:
     # Code quality analysis in SonarQube Cloud (sonar-project.properties). The quality gate result
     # is reported on the pull request by the SonarQube Cloud app, not by this job: the job fails

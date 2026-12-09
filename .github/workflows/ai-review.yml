@@ -1,0 +1,196 @@
+# Advisory AI review of pull requests. Overview: CONTRIBUTING.md, "AI review".
+#
+# A reviewer separate from the agent that wrote the change: a fresh Claude Code session with its own
+# instructions (.github/ai-review/instructions.md). It runs when a pull request becomes ready for
+# review and again when the owner adds the `ai-review` label, never on every push, to limit usage.
+# It is not a required check and not in `needs` of `ci`.
+#
+# Two jobs, so the model never holds a token that can write:
+# - `review` runs Claude with a read-only token and only the Read, Grep and Glob tools. Its answer is
+#   JSON that follows .github/ai-review/findings.schema.json.
+# - `comment` has no model. It turns that JSON into Markdown with scripts/format-ai-review.sh and
+#   posts it as a comment. It can only comment: it never approves, requests changes or merges.
+#
+# Trigger: pull_request, never pull_request_target, so a pull request from a fork gets no secrets.
+name: AI review
+
+on:
+  pull_request:
+    types: [opened, ready_for_review, labeled]
+
+permissions: {}
+
+env:
+  # The reviewer's model. Change it here; the comment names it.
+  AI_REVIEW_MODEL: claude-sonnet-5-5
+
+jobs:
+  review:
+    name: review
+    # Only pull requests that the owner opened from a branch of this repository. This skips forks
+    # (no secrets), Dependabot and release-please. `opened` counts only when the pull request is not
+    # a draft; the label works on drafts too, as an explicit request.
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login == github.repository_owner &&
+      ((github.event.action == 'opened' && !github.event.pull_request.draft) ||
+       github.event.action == 'ready_for_review' ||
+       (github.event.action == 'labeled' && github.event.label.name == 'ai-review'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    # A new request for the same pull request cancels the review that is still running. At job level,
+    # so adding any other label does not cancel a review.
+    concurrency:
+      group: ai-review-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read
+    outputs:
+      review: ${{ steps.claude.outputs.structured_output }}
+    steps:
+      # Until the owner creates the secret, the job passes without reviewing.
+      - name: Check the token
+        id: token
+        env:
+          TOKEN_SET: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' }}
+        run: |
+          if [[ "$TOKEN_SET" == "true" ]]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice title=AI review skipped::The CLAUDE_CODE_OAUTH_TOKEN secret is not set (scripts/README.md)."
+          fi
+
+      # The head commit, so the line numbers in the review match the links in the comment.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        if: steps.token.outputs.present == 'true'
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Everything the reviewer reads about the pull request, written to files before the model
+      # starts, so the model needs no shell and no GitHub access. The description and the issues are
+      # untrusted text: they go only into files, never into shell code or the prompt.
+      - name: Collect the pull request context
+        if: steps.token.outputs.present == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          CONTEXT_DIR: ${{ runner.temp }}/ai-review
+        run: |
+          mkdir -p "$CONTEXT_DIR/issues"
+          gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" \
+            --json number,title,body,baseRefOid,headRefOid > "$CONTEXT_DIR/pr.json"
+          git diff --no-color "$BASE_SHA...$HEAD_SHA" > "$CONTEXT_DIR/pr.diff"
+          git diff --name-only "$BASE_SHA...$HEAD_SHA" > "$CONTEXT_DIR/changed-files.txt"
+          # Issues linked with Closes, Fixes, Resolves or Refs #N; at most five.
+          jq -r '.body // ""' "$CONTEXT_DIR/pr.json" \
+            | grep -oiE '\b(close[sd]?|fix(e[sd])?|resolve[sd]?|refs?)[[:space:]]+#[0-9]+' \
+            | grep -oE '[0-9]+$' | sort -un | head -n 5 \
+            | while read -r issue; do
+                gh issue view "$issue" --repo "$GITHUB_REPOSITORY" --json number,title,body,state \
+                  > "$CONTEXT_DIR/issues/$issue.json" || echo "::warning::Could not read issue #$issue"
+              done
+          ls -l "$CONTEXT_DIR" "$CONTEXT_DIR/issues"
+
+      # claude_args is split like a shell command line, so the schema must contain no apostrophes.
+      - name: Load the output schema
+        if: steps.token.outputs.present == 'true'
+        id: schema
+        run: echo "json=$(jq -c . .github/ai-review/findings.schema.json)" >> "$GITHUB_OUTPUT"
+
+      # Permission mode `default` denies every tool that is not allowed below, because no one can
+      # approve a request in CI. The model can read the checkout and the context directory only: it
+      # has no shell, cannot edit files and has no GitHub tools. Its only output is the JSON.
+      - name: Review
+        if: steps.token.outputs.present == 'true'
+        id: claude
+        uses: anthropics/claude-code-action@9f8ede8e419ef9c96137a6e6da7e943d25a08412  # v1.0.292
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ github.token }}
+          # The report would show text written by the model; the next step shows only numbers.
+          display_report: "false"
+          prompt: |
+            Review pull request #${{ github.event.pull_request.number }} of ${{ github.repository }}.
+            Follow the reviewer instructions in your system prompt.
+            The context files are in ${{ runner.temp }}/ai-review.
+            Answer only with the JSON review.
+          claude_args: >-
+            --model ${{ env.AI_REVIEW_MODEL }}
+            --max-turns 30
+            --permission-mode default
+            --allowedTools Read,Grep,Glob
+            --disallowedTools Bash,Edit,Write,NotebookEdit,WebFetch,WebSearch
+            --add-dir ${{ runner.temp }}/ai-review
+            --append-system-prompt-file .github/ai-review/instructions.md
+            --json-schema '${{ steps.schema.outputs.json }}'
+
+      # Usage of each review, for the evaluation after the first five pull requests (#13).
+      - name: Report usage
+        if: always() && steps.claude.outputs.execution_file != ''
+        env:
+          EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
+        run: |
+          jq -r '
+            ([.[]? | select(.type? == "result")] | last) as $r
+            | if $r == null then "No usage data in the execution file."
+              else
+                "| Turns | Duration | Input tokens | Cache read | Cache write | Output tokens |",
+                "|---|---|---|---|---|---|",
+                "| \($r.num_turns // "?") | \((($r.duration_ms // 0) / 1000) | floor) s | \($r.usage.input_tokens // "?") | \($r.usage.cache_read_input_tokens // "?") | \($r.usage.cache_creation_input_tokens // "?") | \($r.usage.output_tokens // "?") |"
+              end
+          ' "$EXECUTION_FILE" >> "$GITHUB_STEP_SUMMARY" || echo "::warning::Could not read the usage."
+
+  comment:
+    name: comment
+    needs: review
+    if: needs.review.outputs.review != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The review is text written by a model: it reaches the script only through the environment.
+      - name: Format the review
+        env:
+          REVIEW_JSON: ${{ needs.review.outputs.review }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          MODEL: ${{ env.AI_REVIEW_MODEL }}
+        run: bash scripts/format-ai-review.sh > "$RUNNER_TEMP/review.md"
+
+      - name: Post the comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: gh pr comment "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/review.md"
+
+  # Takes the label off again, also when the review failed, so adding it requests the next review.
+  remove-label:
+    name: remove label
+    needs: review
+    if: >-
+      always() &&
+      github.event.action == 'labeled' && github.event.label.name == 'ai-review' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Remove the ai-review label
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: gh api --method DELETE "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/labels/ai-review" --silent

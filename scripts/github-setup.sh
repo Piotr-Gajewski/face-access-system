@@ -40,6 +40,8 @@ LABELS=(
   "type: spike|F9D0C4|Time-boxed research or proof of concept"
   "security|000000|Security-relevant change"
   "blocked|E99695|Waiting for something outside the ticket"
+  # Added to a pull request by the owner to request another AI review; the workflow removes it.
+  "ai-review|7057FF|Request another AI review (.github/workflows/ai-review.yml)"
   # release-please creates and uses these names; listed so they keep a colour and a description
   "autorelease: pending|FEF2C0|Release pull request not merged yet (release-please)"
   "autorelease: tagged|0E8A16|Release pull request merged and tagged (release-please)"
@@ -89,7 +91,8 @@ ACTIONS_SHA_PINNING=true
 WORKFLOW_TOKEN_PERMISSIONS="read"
 # release-please opens the release pull request with the workflow token. GitHub has one setting for
 # creating AND approving pull requests, so workflows could also approve them. That unlocks nothing
-# here: the ruleset requires no approvals and only the owner merges (scripts/README.md).
+# here: the ruleset requires no approvals and only the owner merges (scripts/README.md). If the
+# ruleset ever requires approvals, turn this off first: the AI review must never count as one.
 WORKFLOW_CAN_CREATE_AND_APPROVE_PRS=true
 
 # CodeQL code scanning in default setup (no workflow file in the repository).
@@ -100,8 +103,9 @@ CODEQL_QUERY_SUITE="extended"            # default queries plus ones with slight
 CODEQL_LANGUAGES=(actions)
 
 # GitHub Actions secrets that must exist. The API shows only their names; the values are set by hand
-# (scripts/README.md). SONAR_TOKEN: SonarQube Cloud analysis in ci.yml.
-REQUIRED_SECRETS=(SONAR_TOKEN)
+# (scripts/README.md). SONAR_TOKEN: SonarQube Cloud analysis in ci.yml. CLAUDE_CODE_OAUTH_TOKEN: the
+# AI review in ai-review.yml.
+REQUIRED_SECRETS=(SONAR_TOKEN CLAUDE_CODE_OAUTH_TOKEN)
 
 # protection of the default branch (ruleset)
 RULESET_NAME="Protect main"
