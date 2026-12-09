@@ -14,7 +14,7 @@ One ticket = one branch = one pull request. Nothing is pushed directly to `main`
 2. **Create a branch** linked to the issue: `gh issue develop <number> --checkout`.
 3. **Make small commits** in the [Conventional Commits](#commits) format. Tests are written together with the code.
 4. **Open a draft pull request** with `Closes #<number>` in the description. Say what changed, why, and how it was tested.
-5. **Review:** the author reads every changed file, the required checks `ci` and `pr-title` pass ([Continuous integration](#continuous-integration)) and all review threads are resolved.
+5. **Review:** the author reads every changed file, the required checks `ci` and `pr-title` pass ([Continuous integration](#continuous-integration)) and all review threads are resolved. When the pull request is ready for review, an [AI reviewer](#ai-review) comments on it; its findings are advice.
 6. **Squash merge:** only the repository owner merges. The branch is deleted automatically.
 
 A pull request contains only what its ticket asks for. Anything else becomes a new issue.
@@ -63,7 +63,7 @@ The first run downloads the hook tools into `~/.cache/pre-commit` and takes a fe
 |---|---|
 | `pre-commit` | `pre-commit run --all-files`: the same hooks and versions as on your machine. |
 | `gitleaks (history)` | Scans every commit for secrets. The pre-commit hook sees only staged changes, and the commits of a pull request stay on GitHub after a squash merge. |
-| `script tests` | Tests of the repository scripts, such as the pull request title check. |
+| `script tests` | Tests of the repository scripts, such as the pull request title check and the AI review formatter. |
 | `sonarqube` | Sends the code to SonarQube Cloud for analysis ([Code quality](#code-quality)). |
 | `ci` | Always runs and fails if a job in its `needs` failed or was cancelled. |
 
@@ -89,6 +89,18 @@ The first run downloads the hook tools into `~/.cache/pre-commit` and takes a fe
 - **The quality gate is not a required check yet.** There is no application code, and `sonarqube` is not in `needs` of `ci`, so an outage of SonarQube Cloud cannot block merging. The pull request of the first service skeleton adds the coverage report to the analysis, makes the job wait for the quality gate and fail when the gate fails (`sonar.qualitygate.wait=true`) and adds `sonarqube` to `needs` of `ci`. The gate is then required through `ci`, and the ruleset needs no change.
 - **The token** is the `SONAR_TOKEN` Actions secret and nowhere else. Setup and what to do if it leaks: [scripts/README.md](scripts/README.md#actions-secrets-and-sonarqube-cloud).
 - **Issues** found by SonarQube Cloud are fixed, or marked in SonarQube Cloud as accepted or false positive with a comment that says why.
+
+### AI review
+
+[`.github/workflows/ai-review.yml`](.github/workflows/ai-review.yml) adds a second pair of eyes to every pull request: Claude Code reviews the change in a session of its own, separate from any agent that wrote it, and posts one comment. It looks for security and privacy problems, bugs (also in code outside the diff that the change breaks), errors that would make research results wrong, performance problems with evidence in the code, breaks of the rules in this file and in [AGENTS.md](AGENTS.md), and problems that may come later. It only reads the code: it does not run tests or measure anything, so it complements tests and experiments, not replaces them. Its instructions are in [`.github/ai-review/instructions.md`](.github/ai-review/instructions.md).
+
+- **When it runs:** when a pull request is opened as ready for review or a draft is marked ready, and again when the owner adds the `ai-review` label. The workflow removes the label afterwards, so adding it again requests the next review. It does not run on every push, to limit usage.
+- **The comment** lists the findings by severity: *blocking* (must change before merging), *should fix* and *idea for later*. When there are none, it says so and lists what was checked. Acceptance criteria of the linked issues that the change does not cover are listed separately, as information: a pull request with `Refs #N` may cover part of an issue on purpose.
+- **It advises; the owner decides.** The review is not a required check and not in `needs` of `ci`. Answer a finding by fixing it, by turning an idea into an issue, or by ignoring it; a finding needs no reply. The author and the reviewer may use related models and share blind spots, so the review does not replace reading the change, tests, CodeQL or SonarQube Cloud.
+- **It can only read and comment.** The model runs with a read-only token and only the Read, Grep and Glob tools: no shell, no file edits, no GitHub tools. It returns JSON ([`findings.schema.json`](.github/ai-review/findings.schema.json)); a separate job without a model formats it with [`scripts/format-ai-review.sh`](scripts/format-ai-review.sh) and posts the comment. No job can approve, push or merge.
+- **Which pull requests:** only those the owner opened from a branch of this repository. Pull requests from forks get no secrets; Dependabot and release-please pull requests are skipped too. The trigger is `pull_request`, never `pull_request_target`.
+- **The token** is the `CLAUDE_CODE_OAUTH_TOKEN` Actions secret, from the owner's Claude subscription, and nowhere else. Without it, the job passes without reviewing. Setup and what to do if it leaks: [scripts/README.md](scripts/README.md#actions-secrets-and-sonarqube-cloud).
+- **Limits:** 20 minutes and 30 turns per review (`AI_REVIEW_MAX_TURNS`); a turn is one reply of the model, with all the tool calls in it. The prompt tells the model the limit, so it keeps the last turns for its answer; a review that hits the limit ends without a comment. The job summary shows the turns, time and tokens of each review. The model is set in `AI_REVIEW_MODEL`; both are at the top of the workflow.
 
 ### Dependency updates
 

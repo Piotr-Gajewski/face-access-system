@@ -1,0 +1,56 @@
+{
+  "description": "Structured output of the AI reviewer (.github/workflows/ai-review.yml). Keep in step with instructions.md and scripts/format-ai-review.sh. No apostrophes in this file: the workflow passes it inside claude_args.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["summary", "checked", "missing_criteria", "findings"],
+  "properties": {
+    "summary": {
+      "type": "string",
+      "description": "One to three sentences: what the pull request changes and the overall assessment. Say so here when parts of the change were not reviewed."
+    },
+    "checked": {
+      "type": "array",
+      "description": "What was reviewed, as up to ten short phrases, e.g. the workflow permissions or the tests of the new script.",
+      "items": { "type": "string" }
+    },
+    "missing_criteria": {
+      "type": "array",
+      "description": "Up to ten acceptance criteria of the linked issues that this change does not cover, each quoted briefly with the issue number. Information for the owner, not findings. Empty when all are covered or no issue is linked.",
+      "items": { "type": "string" }
+    },
+    "findings": {
+      "type": "array",
+      "description": "Up to fifteen verified problems in the changed code, most severe first. Empty when there are none.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["severity", "category", "title", "file", "line", "explanation", "suggestion"],
+        "properties": {
+          "severity": {
+            "type": "string",
+            "enum": ["blocking", "should-fix", "idea"],
+            "description": "blocking: must change before merging. should-fix: worth fixing in this pull request. idea: for later, can become an issue."
+          },
+          "category": {
+            "type": "string",
+            "enum": ["bug", "security", "privacy", "performance", "research", "rules", "tests", "docs", "maintainability"]
+          },
+          "title": { "type": "string", "description": "One line." },
+          "file": {
+            "type": "string",
+            "description": "Path from the repository root, or an empty string when the finding is not about one file."
+          },
+          "line": {
+            "type": "integer",
+            "description": "Line in the head commit of the pull request, or 0 when there is no single line."
+          },
+          "explanation": {
+            "type": "string",
+            "description": "What is wrong, why it matters and the evidence. For a rule, quote the rule and name its file."
+          },
+          "suggestion": { "type": "string", "description": "A concrete fix." }
+        }
+      }
+    }
+  }
+}

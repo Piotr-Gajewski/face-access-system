@@ -87,7 +87,9 @@ The script changes the setup only when its state or query suite differs from the
 
 release-please opens the release pull request with the workflow token (`GITHUB_TOKEN`). GitHub allows this only when the repository setting *Allow GitHub Actions to create and approve pull requests* is on (`WORKFLOW_CAN_CREATE_AND_APPROVE_PRS`, the API field `can_approve_pull_request_reviews`). GitHub has no setting for creating pull requests alone.
 
-So any workflow that is given `pull-requests: write` could also approve a pull request. In this repository that unlocks nothing: the ruleset requires no approvals, `ci` and `pr-title` must still pass, and only the owner merges. Only the release-please job asks for `pull-requests: write`; every other job starts from `permissions: {}`. If the ruleset ever requires approvals, turn this setting off and give release-please a GitHub App token instead.
+So any workflow that is given `pull-requests: write` could also approve a pull request. In this repository that unlocks nothing: the ruleset requires no approvals, `ci` and `pr-title` must still pass, and only the owner merges. Only these jobs ask for `pull-requests: write`, and none of them runs a model: the release-please job and the `comment` and `remove label` jobs of the AI review, which only post a comment and remove a label ([CONTRIBUTING.md](../CONTRIBUTING.md#ai-review)). Every other job starts from `permissions: {}`. If the ruleset ever requires approvals, turn this setting off and give release-please a GitHub App token instead, so that no workflow, and the AI review least of all, can count as an approval.
+
+The `ai-review` label requests another AI review of a pull request; the workflow removes it after the review ([CONTRIBUTING.md](../CONTRIBUTING.md#ai-review)).
 
 The labels `autorelease: pending` and `autorelease: tagged` are in `LABELS` because release-please uses them to find its pull requests; without them, the check would report them as extra labels.
 
@@ -103,6 +105,15 @@ The labels `autorelease: pending` and `autorelease: tagged` are in `LABELS` beca
 4. Create a token (My Account → Security) and store it as a secret: `gh secret set SONAR_TOKEN`. The command asks for the value, so it does not end up in the shell history. Never save the token in a file.
 
 If the token leaks, revoke it in SonarQube Cloud first, then create a new one and set the secret again.
+
+`CLAUDE_CODE_OAUTH_TOKEN` lets the AI review in `ai-review.yml` use the owner's Claude subscription ([CONTRIBUTING.md](../CONTRIBUTING.md#ai-review)). Until it exists, the review job passes without reviewing. Set it up once:
+
+1. On your own machine, run `claude setup-token` and sign in with the subscription account. It prints an OAuth token that is valid for one year and saves it nowhere ([Claude Code docs, Authentication](https://code.claude.com/docs/en/authentication)).
+2. Store it as a secret: `gh secret set CLAUDE_CODE_OAUTH_TOKEN`, and paste the token when asked. Copy only the token, as one unbroken string: the terminal may wrap it over several lines, and a line break pasted into the secret makes Claude Code reject it at once. Never save it in a file.
+
+Reviews run on that subscription, not on API billing. The token is not an API key, so it is not managed in the Claude Console. Create a new one before the year is over; once it expires, the review job fails until the secret is set again.
+
+If the token leaks: deleting the secret does not revoke it. Revoke it at [claude.ai/settings/claude-code](https://claude.ai/settings/claude-code) (the address `claude setup-token` prints; seen 2026-12-09), then create a new token and set the secret again. Revoke a replaced token there too.
 
 ### Required CI checks
 
