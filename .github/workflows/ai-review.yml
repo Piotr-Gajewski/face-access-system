@@ -149,6 +149,19 @@ jobs:
                 "| \($r.num_turns // "?") | \((($r.duration_ms // 0) / 1000) | floor) s | \($r.usage.input_tokens // "?") | \($r.usage.cache_read_input_tokens // "?") | \($r.usage.cache_creation_input_tokens // "?") | \($r.usage.output_tokens // "?") |"
               end
           ' "$EXECUTION_FILE" >> "$GITHUB_STEP_SUMMARY" || echo "::warning::Could not read the usage."
+          # The action hides the session output. When the session itself failed (e.g. the token was
+          # rejected), show only its error message: one line, no control characters, so it cannot
+          # start a workflow command. A successful review is not printed here.
+          error=$(jq -r '
+            ([.[]? | select(.type? == "result")] | last) as $r
+            | if $r != null and $r.is_error == true
+              then ($r.result // $r.subtype // "no message") | tostring
+                   | gsub("[\u0000-\u001f\u007f]"; " ") | .[0:500]
+              else empty end
+          ' "$EXECUTION_FILE" 2>/dev/null || true)
+          if [[ -n "$error" ]]; then
+            echo "::error title=Claude Code session failed::$error"
+          fi
 
   comment:
     name: comment
