@@ -108,10 +108,12 @@ If the token leaks, revoke it in SonarQube Cloud first, then create a new one an
 
 `CLAUDE_CODE_OAUTH_TOKEN` lets the AI review in `ai-review.yml` use the owner's Claude subscription ([CONTRIBUTING.md](../CONTRIBUTING.md#ai-review)). Until it exists, the review job passes without reviewing. Set it up once:
 
-1. On your own machine, run `claude setup-token` and sign in with the subscription account. It prints a long-lived token.
+1. On your own machine, run `claude setup-token` and sign in with the subscription account. It prints an OAuth token that is valid for one year and saves it nowhere ([Claude Code docs, Authentication](https://code.claude.com/docs/en/authentication)).
 2. Store it as a secret: `gh secret set CLAUDE_CODE_OAUTH_TOKEN`, and paste the token when asked. Never save it in a file.
 
-Reviews use the usage limits of that subscription. If the token leaks, revoke it in the Claude account first, then create a new token and set the secret again.
+Reviews run on that subscription, not on API billing. The token is not an API key, so it is not managed in the Claude Console. Create a new one before the year is over; once it expires, the review job fails until the secret is set again.
+
+If the token leaks: deleting the secret does not revoke it. Anthropic's documentation does not say how to revoke a token from `claude setup-token` (checked 2026-12-09), so ask Anthropic support to revoke it, then create a new token and set the secret again.
 
 ### Required CI checks
 
