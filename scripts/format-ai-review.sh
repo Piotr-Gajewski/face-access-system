@@ -32,6 +32,8 @@ MAX_CHECKED=10
 MAX_TEXT=3000     # characters per text field; a comment may have at most 65536
 
 # Validate the shape first, so a broken review fails loudly instead of posting half a comment.
+# The severities and categories are those of the schema; scripts/tests/format-ai-review.test.sh
+# compares them.
 valid='
   type == "object"
   and (.summary | type == "string")
@@ -39,7 +41,7 @@ valid='
   and (.findings | type == "array" and all(.[];
         type == "object"
         and (.severity | IN("blocking", "should-fix", "idea"))
-        and (.category | type == "string")
+        and (.category | IN("bug", "security", "privacy", "performance", "research", "rules", "tests", "docs", "maintainability"))
         and (.title | type == "string")
         and (.file | type == "string")
         and (.line | type == "number" and . >= 0 and . == floor)

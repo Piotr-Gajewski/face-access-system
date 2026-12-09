@@ -6,7 +6,7 @@
   "properties": {
     "summary": {
       "type": "string",
-      "description": "One to three sentences: what the pull request changes and the overall assessment."
+      "description": "One to three sentences: what the pull request changes and the overall assessment. Say so here when parts of the change were not reviewed."
     },
     "checked": {
       "type": "array",
@@ -28,7 +28,7 @@
           },
           "category": {
             "type": "string",
-            "enum": ["bug", "security", "privacy", "rules", "tests", "docs", "maintainability"]
+            "enum": ["bug", "security", "privacy", "performance", "research", "rules", "tests", "docs", "maintainability"]
           },
           "title": { "type": "string", "description": "One line." },
           "file": {

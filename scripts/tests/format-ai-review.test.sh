@@ -141,9 +141,21 @@ if [[ $? -eq 2 ]]; then pass; else fail "HEAD_SHA that is not a full SHA must ex
 REVIEW_JSON="$(review '[]')" REPO="owner/repo/extra" bash "$SCRIPT" >/dev/null 2>&1
 if [[ $? -eq 2 ]]; then pass; else fail "REPO that is not owner/repo must exit with 2"; fi
 
-# --- the schema and the script agree on the severities ---
-schema_severities=$(jq -r '.properties.findings.items.properties.severity.enum | sort | join(" ")' .github/ai-review/findings.schema.json)
+# --- the schema and the script agree ---
+SCHEMA=".github/ai-review/findings.schema.json"
+schema_severities=$(jq -r '.properties.findings.items.properties.severity.enum | sort | join(" ")' "$SCHEMA")
 if [[ "$schema_severities" == "blocking idea should-fix" ]]; then pass; else fail "schema severities are '$schema_severities'"; fi
+
+# Every category of the schema is accepted, and one outside it is not.
+for category in $(jq -r '.properties.findings.items.properties.category.enum[]' "$SCHEMA"); do
+  run "$(review "[$(finding idea "A finding" "a.md" 1 | jq -c --arg c "$category" '.category = $c')]")"
+  if [[ "$CODE" -eq 0 ]] && grep -qF -- "· $category" <<<"$OUT"; then pass; else fail "schema category '$category' not accepted"; fi
+done
+run "$(review "[$(finding idea "A finding" | jq -c '.category = "style"')]")"
+expect_code 1 "a category outside the schema"
+for category in performance research; do
+  if jq -e --arg c "$category" '.properties.findings.items.properties.category.enum | index($c)' "$SCHEMA" >/dev/null; then pass; else fail "schema lacks the category '$category'"; fi
+done
 
 printf 'format-ai-review: %d passed, %d failed\n' "$PASSED" "$FAILED"
 [[ "$FAILED" -eq 0 ]]
