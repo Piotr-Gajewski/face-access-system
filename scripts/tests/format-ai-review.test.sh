@@ -25,7 +25,7 @@ finding() {
 }
 # review <findings as a JSON array>: a review with a fixed summary and checked list
 review() {
-  jq -nc --argjson f "$1" '{summary: "Adds a script.", checked: ["the script", "its tests"], findings: $f}'
+  jq -nc --argjson f "$1" '{summary: "Adds a script.", checked: ["the script", "its tests"], missing_criteria: [], findings: $f}'
 }
 
 OUT=""
@@ -52,9 +52,23 @@ expect_out "**No findings.**" "no findings"
 expect_out "- the script" "no findings: what was checked"
 expect_out "claude-sonnet-5-5 of 0123456" "no findings: footer"
 
-run '{"summary": "Fine.", "checked": [], "findings": []}'
+run '{"summary": "Fine.", "checked": [], "missing_criteria": [], "findings": []}'
 expect_code 0 "empty checked list"
 expect_out "- (not stated)" "empty checked list"
+expect_no_out "Not covered by this change" "no missing criteria, no section"
+
+# --- acceptance criteria the change does not cover ---
+run '{"summary": "s", "checked": [], "missing_criteria": ["#13: a comment after five reviews", "#13: thanks @someone"], "findings": []}'
+expect_code 0 "missing criteria"
+expect_out "### Not covered by this change" "missing criteria"
+expect_out "- #13: a comment after five reviews" "missing criteria"
+expect_no_out "@someone" "a mention in a missing criterion"
+expect_out "**No findings.**" "missing criteria are not findings"
+
+criteria=$(for i in $(seq 1 12); do echo "#1: criterion $i"; done | jq -Rsc 'split("\n") | map(select(. != ""))')
+run "$(jq -nc --argjson c "$criteria" '{summary: "s", checked: [], missing_criteria: $c, findings: []}')"
+expect_out "criterion 10" "ten missing criteria are shown"
+expect_no_out "criterion 11" "more than ten missing criteria are cut"
 
 # --- findings, sorted by severity ---
 f1=$(finding idea "An idea")
@@ -83,12 +97,12 @@ expect_out "Only the first 15 of 16 findings are shown." "16 findings"
 expect_no_out "Idea 16" "16 findings"
 
 long=$(printf 'x%.0s' $(seq 1 5000))
-run "$(jq -nc --arg e "$long" '{summary: "s", checked: [], findings: [{severity: "idea", category: "docs", title: "t", file: "", line: 0, explanation: $e, suggestion: "s"}]}')"
+run "$(jq -nc --arg e "$long" '{summary: "s", checked: [], missing_criteria: [], findings: [{severity: "idea", category: "docs", title: "t", file: "", line: 0, explanation: $e, suggestion: "s"}]}')"
 expect_code 0 "long explanation"
 if [[ ${#OUT} -lt 4000 ]]; then pass; else fail "long explanation not shortened: ${#OUT} characters"; fi
 
 # --- untrusted text is data ---
-run '{"summary": "Thanks @Piotr-Gajewski and @org/team", "checked": [], "findings": []}'
+run '{"summary": "Thanks @Piotr-Gajewski and @org/team", "checked": [], "missing_criteria": [], "findings": []}'
 expect_no_out "@Piotr-Gajewski" "a mention would notify someone"
 expect_no_out "@org/team" "a team mention would notify a team"
 
@@ -102,7 +116,7 @@ expect_out "\`ab c.md\` · bug" "backticks are removed from a path shown as text
 run "$(review "[$(finding blocking $'Title\nwith a newline')]")"
 expect_out "**Title with a newline**" "a newline in a title"
 
-run "$(jq -nc '{summary: "red \u001b[31mtext", checked: [], findings: []}')"
+run "$(jq -nc '{summary: "red \u001b[31mtext", checked: [], missing_criteria: [], findings: []}')"
 expect_out "red [31mtext" "control characters are removed"
 
 marker=$(mktemp -u)
@@ -117,10 +131,14 @@ run '[]'
 expect_code 1 "an array"
 run '{"checked": [], "findings": []}'
 expect_code 1 "no summary"
-run '{"summary": "s", "findings": []}'
+run '{"summary": "s", "missing_criteria": [], "findings": []}'
 expect_code 1 "no checked list"
-run '{"summary": "s", "checked": [1], "findings": []}'
+run '{"summary": "s", "checked": [1], "missing_criteria": [], "findings": []}'
 expect_code 1 "checked is not text"
+run '{"summary": "s", "checked": [], "findings": []}'
+expect_code 1 "no missing_criteria"
+run '{"summary": "s", "checked": [], "missing_criteria": [{"text": "x"}], "findings": []}'
+expect_code 1 "missing_criteria is not text"
 run "$(review "[$(finding critical "Unknown severity")]")"
 expect_code 1 "unknown severity"
 run "$(review "[$(finding idea "Negative line" "a.md" -1)]")"
@@ -145,6 +163,9 @@ if [[ $? -eq 2 ]]; then pass; else fail "REPO that is not owner/repo must exit w
 SCHEMA=".github/ai-review/findings.schema.json"
 schema_severities=$(jq -r '.properties.findings.items.properties.severity.enum | sort | join(" ")' "$SCHEMA")
 if [[ "$schema_severities" == "blocking idea should-fix" ]]; then pass; else fail "schema severities are '$schema_severities'"; fi
+
+schema_required=$(jq -r '.required | sort | join(" ")' "$SCHEMA")
+if [[ "$schema_required" == "checked findings missing_criteria summary" ]]; then pass; else fail "schema requires '$schema_required', the script checks 'checked findings missing_criteria summary'"; fi
 
 # Every category of the schema is accepted, and one outside it is not.
 for category in $(jq -r '.properties.findings.items.properties.category.enum[]' "$SCHEMA"); do

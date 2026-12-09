@@ -23,6 +23,9 @@ permissions: {}
 env:
   # The reviewer's model. Change it here; the comment names it.
   AI_REVIEW_MODEL: claude-sonnet-5-5
+  # Most replies of the model in one review. The prompt tells the model, so it keeps turns for the
+  # answer; at the limit the session ends without a review.
+  AI_REVIEW_MAX_TURNS: "30"
 
 jobs:
   review:
@@ -119,10 +122,11 @@ jobs:
             Review pull request #${{ github.event.pull_request.number }} of ${{ github.repository }}.
             Follow the reviewer instructions in your system prompt.
             The context files are in ${{ runner.temp }}/ai-review.
+            You have at most ${{ env.AI_REVIEW_MAX_TURNS }} turns; keep the last three for the answer.
             Answer only with the JSON review.
           claude_args: >-
             --model ${{ env.AI_REVIEW_MODEL }}
-            --max-turns 30
+            --max-turns ${{ env.AI_REVIEW_MAX_TURNS }}
             --permission-mode default
             --allowedTools Read,Grep,Glob
             --disallowedTools Bash,Edit,Write,NotebookEdit,WebFetch,WebSearch

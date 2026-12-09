@@ -29,6 +29,7 @@ fi
 
 MAX_FINDINGS=15   # the limit in .github/ai-review/instructions.md
 MAX_CHECKED=10
+MAX_CRITERIA=10
 MAX_TEXT=3000     # characters per text field; a comment may have at most 65536
 
 # Validate the shape first, so a broken review fails loudly instead of posting half a comment.
@@ -38,6 +39,7 @@ valid='
   type == "object"
   and (.summary | type == "string")
   and (.checked | type == "array" and all(.[]; type == "string"))
+  and (.missing_criteria | type == "array" and all(.[]; type == "string"))
   and (.findings | type == "array" and all(.[];
         type == "object"
         and (.severity | IN("blocking", "should-fix", "idea"))
@@ -55,7 +57,7 @@ fi
 
 jq -r \
   --arg repo "$REPO" --arg sha "$HEAD_SHA" --arg run "$RUN_URL" --arg model "$MODEL" \
-  --argjson max_findings "$MAX_FINDINGS" --argjson max_checked "$MAX_CHECKED" --argjson max_text "$MAX_TEXT" '
+  --argjson max_findings "$MAX_FINDINGS" --argjson max_checked "$MAX_CHECKED" --argjson max_criteria "$MAX_CRITERIA" --argjson max_text "$MAX_TEXT" '
   # Text from the model: no control characters except newlines and tabs, limited length, and a
   # zero-width space after every @, so the comment cannot notify anyone.
   def clean: gsub("[\u0000-\u0008\u000b-\u001f\u007f]"; "")
@@ -95,6 +97,11 @@ jq -r \
               "\(location)\(.category | one_line)", "",
               (.explanation | clean), "",
               "**Suggestion:** \(.suggestion | clean)" ) ),
+      (if (.missing_criteria | length) > 0 then
+         "", "### Not covered by this change", "",
+         "Information, not findings: a pull request with `Refs #N` may cover part of an issue on purpose.", "",
+         (.missing_criteria[0:$max_criteria][] | "- " + one_line)
+       else empty end),
       "",
       "<details><summary>What was checked</summary>",
       "",
