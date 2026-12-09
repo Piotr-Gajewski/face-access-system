@@ -64,9 +64,10 @@ The first run downloads the hook tools into `~/.cache/pre-commit` and takes a fe
 | `pre-commit` | `pre-commit run --all-files`: the same hooks and versions as on your machine. |
 | `gitleaks (history)` | Scans every commit for secrets. The pre-commit hook sees only staged changes, and the commits of a pull request stay on GitHub after a squash merge. |
 | `script tests` | Tests of the repository scripts, such as the pull request title check. |
-| `ci` | Always runs and fails if any other job failed or was cancelled. |
+| `sonarqube` | Sends the code to SonarQube Cloud for analysis ([Code quality](#code-quality)). |
+| `ci` | Always runs and fails if a job in its `needs` failed or was cancelled. |
 
-- **`ci` is the required check of this workflow** in the `main` ruleset. A job skipped by a path filter would never report, and a pull request that requires it would wait forever. A new job is added to `needs` of `ci`, not to the ruleset.
+- **`ci` is the required check of this workflow** in the `main` ruleset. A job skipped by a path filter would never report, and a pull request that requires it would wait forever. A new job is added to `needs` of `ci`, not to the ruleset. The one exception for now is `sonarqube` ([Code quality](#code-quality)).
 - **`pr-title` is the other required check.** [`.github/workflows/pr-title.yml`](.github/workflows/pr-title.yml) checks the pull request title ([Commits](#commits)). It is a workflow of its own because it also runs when the title or description is edited, and that must not re-run all of CI.
 - **Actions are pinned to full commit SHAs** with the version in a comment (`uses: owner/action@<sha>  # vX.Y.Z`). A tag can be moved to other code, as in the Trivy supply chain attack in March 2026. The repository setting that requires SHA pinning is on, so a workflow that uses an action by tag fails.
 - **Least privilege:** the workflow sets `permissions: {}` and each job asks only for what it needs. Checkout uses `persist-credentials: false`. The repository default for the token is read-only (`scripts/github-setup.sh`).
@@ -74,10 +75,20 @@ The first run downloads the hook tools into `~/.cache/pre-commit` and takes a fe
 
 ### Code scanning
 
-[CodeQL](https://codeql.github.com/) looks for security bugs in the code and in the workflows. It runs in GitHub's default setup, not in `ci.yml`: on every pull request, on every push to `main` and once a week. It uses the extended query suite, which adds queries with slightly lower precision to the default ones. Its result shows on the pull request as a separate check, which is not required. The setup is in [`scripts/github-setup.sh`](scripts/github-setup.sh) ([README](scripts/README.md#codeql)).
+[CodeQL](https://codeql.github.com/) looks for security bugs in the code and in the workflows. It runs in GitHub's default setup, not in `ci.yml`: on every pull request, on every push to `main` and once a week. It uses the extended query suite, which adds queries with slightly lower precision to the default ones. Its result shows on the pull request as a separate check. The `main` ruleset blocks merging while that analysis is still running and when it finds an error or a security alert of high or critical severity. The setup is in [`scripts/github-setup.sh`](scripts/github-setup.sh) ([README](scripts/README.md#codeql), [merge blocking](scripts/README.md#code-scanning-results)).
 
 - **A new component in Java, Python or TypeScript** adds its CodeQL language (`java-kotlin`, `python`, `javascript-typescript`) to `CODEQL_LANGUAGES` in the setup script, in the same pull request. GitHub starts analysing a new language by itself, but if that fails it goes back to the old configuration without notice; `bash scripts/github-setup.sh --check` then shows the language as missing.
 - **Alerts** are in the *Security* tab. Fix an alert, or dismiss it with a reason and a comment that says why it does not apply. Never dismiss an alert without a comment.
+
+### Code quality
+
+[SonarQube Cloud](https://sonarcloud.io) measures code quality: bugs, code smells, duplication, security hotspots and, later, test coverage. The `sonarqube` job in `ci.yml` runs the analysis on every pull request and every push to `main`; the project settings are in [`sonar-project.properties`](sonar-project.properties). Automatic analysis in SonarQube Cloud is off, so the analysis runs only from CI, with the scanner version pinned like every other action.
+
+- **The quality gate result** shows on the pull request as a check and a comment from the SonarQube Cloud app. The project uses the default gate, *Sonar way*, which judges new code only.
+- **Pull requests from forks and from Dependabot skip the analysis.** GitHub gives them no Actions secrets, so the job would fail without the token. A skipped job is not a failure.
+- **The quality gate is not a required check yet.** There is no application code, and `sonarqube` is not in `needs` of `ci`, so an outage of SonarQube Cloud cannot block merging. The pull request of the first service skeleton adds the coverage report to the analysis, makes the job wait for the quality gate and fail when the gate fails (`sonar.qualitygate.wait=true`) and adds `sonarqube` to `needs` of `ci`. The gate is then required through `ci`, and the ruleset needs no change.
+- **The token** is the `SONAR_TOKEN` Actions secret and nowhere else. Setup and what to do if it leaks: [scripts/README.md](scripts/README.md#actions-secrets-and-sonarqube-cloud).
+- **Issues** found by SonarQube Cloud are fixed, or marked in SonarQube Cloud as accepted or false positive with a comment that says why.
 
 ### Dependency updates
 

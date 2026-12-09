@@ -16,7 +16,7 @@ The allowed types are in `TYPES` at the top of the script. The tests fail if the
 
 ## github-setup.sh
 
-Describes the GitHub configuration of this repository as code: repository settings, GitHub Actions permissions, CodeQL code scanning, the `main` ruleset with its required CI checks, labels, milestones and the [project board](https://github.com/users/Piotr-Gajewski/projects/2). The target state is at the top of the script; change it there, in a pull request, not in the GitHub interface.
+Describes the GitHub configuration of this repository as code: repository settings, GitHub Actions permissions, CodeQL code scanning, required Actions secrets (names only), the `main` ruleset with its required CI checks and code scanning results, labels, milestones and the [project board](https://github.com/users/Piotr-Gajewski/projects/2). The target state is at the top of the script; change it there, in a pull request, not in the GitHub interface.
 
 | Command | Effect |
 |---|---|
@@ -42,7 +42,7 @@ Any other argument is rejected before GitHub is called, so a mistyped `--check` 
 
 | Scope | Used for |
 |---|---|
-| `repo` | settings, ruleset, labels, milestones, issues |
+| `repo` | settings, ruleset, names of Actions secrets, labels, milestones, issues |
 | `project` | reading and changing the board |
 
 `gh auth login` already grants `repo`, together with `read:org` and `gist`, which `gh` always requires. Add the other one with:
@@ -91,15 +91,32 @@ So any workflow that is given `pull-requests: write` could also approve a pull r
 
 The labels `autorelease: pending` and `autorelease: tagged` are in `LABELS` because release-please uses them to find its pull requests; without them, the check would report them as extra labels.
 
+### Actions secrets and SonarQube Cloud
+
+`REQUIRED_SECRETS` lists the GitHub Actions secrets that must exist. The API shows only their names, so the script checks that each one exists and never sets a value: secret values are not in the repository or in this script.
+
+`SONAR_TOKEN` lets the `sonarqube` job in `ci.yml` send the analysis to SonarQube Cloud ([CONTRIBUTING.md](../CONTRIBUTING.md#code-quality)). SonarQube Cloud is outside GitHub, so the script cannot check its settings. Set it up once by hand:
+
+1. Sign in to [SonarQube Cloud](https://sonarcloud.io) with GitHub and import the `Piotr-Gajewski` account as an organization. Install the SonarQube Cloud GitHub app only for this repository: it reports the quality gate on pull requests.
+2. Choose the free plan for open source projects and create the project from this repository. The organization and project keys must match `sonar-project.properties`.
+3. Turn off *Automatic Analysis* (Administration → Analysis Method). The analysis runs only from CI, and the scanner fails while automatic analysis is on.
+4. Create a token (My Account → Security) and store it as a secret: `gh secret set SONAR_TOKEN`. The command asks for the value, so it does not end up in the shell history. Never save the token in a file.
+
+If the token leaks, revoke it in SonarQube Cloud first, then create a new one and set the secret again.
+
 ### Required CI checks
 
 `REQUIRED_CHECKS` lists the jobs that must pass before a pull request can be merged:
 
-- `ci` summarises all jobs of `ci.yml` ([CONTRIBUTING.md](../CONTRIBUTING.md#continuous-integration)), so a new CI job needs no change here.
+- `ci` summarises the jobs of `ci.yml` in its `needs` ([CONTRIBUTING.md](../CONTRIBUTING.md#continuous-integration)), so a new CI job needs no change here. `sonarqube` is not in `needs` yet ([CONTRIBUTING.md](../CONTRIBUTING.md#code-quality)).
 - `pr-title` checks the pull request title ([CONTRIBUTING.md](../CONTRIBUTING.md#commits)). It is a workflow of its own because it also runs when the title is edited, and that must not re-run all of CI.
 
 Each check must be reported by the GitHub Actions app (`CHECKS_APP_ID`), so no other token can mark it as passed.
 
-The script writes the checks into a new ruleset and into the existing one. In the existing ruleset it replaces only the `required_status_checks` rule and sends all other rules back unchanged, so the result does not depend on whether the API merges the list of rules or replaces it.
+The script writes the checks into a new ruleset and into the existing one. In the existing ruleset it replaces only the `required_status_checks` and `code_scanning` rules and sends all other rules back unchanged, so the result does not depend on whether the API merges the list of rules or replaces it.
 
 Add a job to `REQUIRED_CHECKS` only after it has run at least once in a pull request. A required check that has never reported blocks every pull request.
+
+### Code scanning results
+
+The ruleset rule `code_scanning` blocks merging while the CodeQL analysis of the pull request is still running, and when it finds alerts at or above the levels in `CODE_SCANNING_ALERTS` (`errors`) and `CODE_SCANNING_SECURITY_ALERTS` (`high_or_higher`). A tool that has no results for the pull request also blocks merging, so the rule was added only after CodeQL had reported on pull requests, including the release pull request of release-please. The script writes the rule like the required checks: into a new ruleset, and in place of the old `code_scanning` rule in the existing one.

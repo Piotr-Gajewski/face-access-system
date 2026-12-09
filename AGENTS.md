@@ -42,7 +42,7 @@ There is no application code yet, so there is nothing to build or test.
 Checks and scripts:
 
 - `pre-commit run --all-files` runs all checks, including ShellCheck on shell scripts and actionlint and zizmor on workflows ([CONTRIBUTING.md](CONTRIBUTING.md#local-checks)). Never commit with `--no-verify`. New files are checked only after `git add`.
-- CI runs the same hooks, a gitleaks scan of the whole history and the script tests (`bash scripts/tests/check-pr-title.test.sh`). The required checks are `ci` and `pr-title` ([CONTRIBUTING.md](CONTRIBUTING.md#continuous-integration)). A new CI job goes into `needs` of `ci`. Pin every action to a full commit SHA with the version in a comment.
+- CI runs the same hooks, a gitleaks scan of the whole history and the script tests (`bash scripts/tests/check-pr-title.test.sh`). The required checks are `ci` and `pr-title` ([CONTRIBUTING.md](CONTRIBUTING.md#continuous-integration)). A new CI job goes into `needs` of `ci`; the `sonarqube` job is the one exception until the first service skeleton ([CONTRIBUTING.md](CONTRIBUTING.md#code-quality)). Pin every action to a full commit SHA with the version in a comment.
 - Pull request titles follow Conventional Commits; the `pr-title` check rejects others ([CONTRIBUTING.md](CONTRIBUTING.md#commits)). release-please builds versions and `CHANGELOG.md` from them ([CONTRIBUTING.md](CONTRIBUTING.md#releases)); never edit its release pull request by hand.
 - `bash scripts/github-setup.sh --check` verifies the GitHub configuration and changes nothing. Never run it without `--check` unless the owner asks: it changes live GitHub settings.
 
