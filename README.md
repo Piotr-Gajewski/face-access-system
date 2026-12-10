@@ -1,29 +1,100 @@
 # face-access-system
 
-**Spoof-resistant face recognition access control system** – a research platform for measuring how well layered defences protect face recognition against presentation attacks (printed photos, screens, masks) and injection attacks (virtual cameras, forged frames, session replay).
+[![CI](https://github.com/Piotr-Gajewski/face-access-system/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Piotr-Gajewski/face-access-system/actions/workflows/ci.yml?query=branch%3Amain)
+[![CodeQL](https://github.com/Piotr-Gajewski/face-access-system/actions/workflows/github-code-scanning/codeql/badge.svg)](https://github.com/Piotr-Gajewski/face-access-system/actions/workflows/github-code-scanning/codeql)
+[![Quality gate](https://sonarcloud.io/api/project_badges/measure?project=Piotr-Gajewski_face-access-system&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=Piotr-Gajewski_face-access-system)
+[![Latest release](https://img.shields.io/github/v/release/Piotr-Gajewski/face-access-system)](https://github.com/Piotr-Gajewski/face-access-system/releases/latest)
+[![License](https://img.shields.io/github/license/Piotr-Gajewski/face-access-system)](LICENSE)
 
-> Status: early development – phase 1 ("backbone"). Built as part of a master's thesis.
+**Spoof-resistant face recognition access control** – a research platform that measures how much layered defences protect a face recognition door reader against presentation attacks (printed photos, screens, masks) and injection attacks (virtual cameras, forged frames, session replay). The study compares a classical and a neural recogniser, each with no defence, with passive liveness detection, and with liveness plus an active challenge, and reports how often each attack succeeds, how often genuine users are rejected and how much latency each layer adds. It is the practical part of a master's thesis, developed in public the way a team would work.
 
-## Overview
+## Status
 
-A low-cost door reader (Raspberry Pi Zero 2 W with a NoIR camera and a presence radar) acts as a thin client. All decisions are made server-side:
+Early development. The engineering foundation is in place; application code starts in the current sprint.
 
-- **access-service** – Java 25, Spring Boot 4: sessions, policies, decisions, audit log, OAuth2 (Keycloak) via BFF.
-- **biometric-service** – Python 3.12, FastAPI, ONNX Runtime: face detection and recognition (classical LBP and neural SFace), liveness detection, active challenge.
+| Part | Status |
+|---|---|
+| Engineering foundation: CI/CD, security checks, release automation, sprint process ([below](#engineering-practices-in-place)) | Working since [v0.1.0](https://github.com/Piotr-Gajewski/face-access-system/releases/tag/v0.1.0) |
+| biometric-service skeleton and the first baseline: classical (K) and neural (S) recognition on LFW | In progress |
+| access-service: Java, Spring Boot, Keycloak login, PostgreSQL with pgvector | Planned |
+| Web admin panel with a live view of access attempts | Planned |
+| Door reader (Raspberry Pi) and its simulator | Planned |
+| Defence layers: passive liveness detection (P) and an active challenge (W) | Planned |
+| MLOps: experiment tracking and a model registry in MLflow, a model card for every model | Planned |
+| Observability: request tracing with OpenTelemetry and Jaeger, which measures the latency of each defence layer | Planned |
+| Security: threat model, security tests of the API and the panel, SBOM of container images, data protection impact assessment | Planned |
+| System documentation site: MkDocs, arc42, architecture decision records | Planned |
+| Attack experiments on all six variants, with confidence intervals | Planned |
+
+**Extensions** – planned after the core study; each one is optional:
+
+| Extension | What it adds |
+|---|---|
+| Own anti-spoofing model | Trained in PyTorch, exported to ONNX and tracked in MLflow next to the off-the-shelf model |
+| decision-agent | An AI decision stage on model results and metadata that can only make a decision stricter (variant A) |
+| Kubernetes with Helm | The system on a local cluster, next to Docker Compose |
+| Prometheus and Grafana | Metrics and dashboards |
+| RabbitMQ with the outbox pattern | Events for the audit log, alerts and the live view |
+| Supply chain and transport security | Signed container images (cosign), mTLS with an own certificate authority, an OWASP ASVS assessment |
+| Infrared defence layer (D) | A low-cost near-infrared check on the door reader |
+
+What is being worked on now: the [current sprint on the project board](https://github.com/users/Piotr-Gajewski/projects/2/views/3) and its goal in the [sprint issue](https://github.com/Piotr-Gajewski/face-access-system/issues?q=is%3Aissue%20is%3Aopen%20label%3Asprint). The whole plan: [roadmap](https://github.com/users/Piotr-Gajewski/projects/2/views/6).
+
+## Engineering practices in place
+
+Everything listed here exists in the repository today. How it is used day to day: [CONTRIBUTING.md](CONTRIBUTING.md).
+
+**Delivery**
+
+- Every change goes through a pull request: one ticket, one branch, squash merge, signed commits, linear history ([ruleset in `github-setup.sh`](scripts/github-setup.sh)).
+- CI on every pull request with two required checks, `ci` and `pr-title` ([`ci.yml`](.github/workflows/ci.yml), [`pr-title.yml`](.github/workflows/pr-title.yml)).
+- Conventional Commits enforced on pull request titles ([`check-pr-title.sh`](scripts/check-pr-title.sh), with [tests](scripts/tests/check-pr-title.test.sh)).
+- Versions, release notes and the changelog generated from commit history with release-please ([config](release-please-config.json), [`CHANGELOG.md`](CHANGELOG.md)).
+- Weekly grouped dependency updates with a 7-day cooldown against hijacked releases ([`dependabot.yml`](.github/dependabot.yml)).
+
+**Security**
+
+- GitHub Actions pinned to full commit SHAs, enforced by a repository setting; every workflow starts with no token permissions and each job asks only for what it needs ([`ci.yml`](.github/workflows/ci.yml)).
+- Secrets caught three times: gitleaks before each commit, gitleaks on the whole Git history in CI, and GitHub push protection ([`.pre-commit-config.yaml`](.pre-commit-config.yaml), [`ci.yml`](.github/workflows/ci.yml), [`github-setup.sh`](scripts/github-setup.sh)).
+- CodeQL code scanning with the extended query suite; high and critical alerts block merging ([setup](scripts/README.md#codeql), [merge blocking](scripts/README.md#code-scanning-results)).
+- Workflows linted and checked for security problems with actionlint and zizmor; shell scripts with ShellCheck ([`.pre-commit-config.yaml`](.pre-commit-config.yaml)).
+- A private channel for vulnerability reports ([`SECURITY.md`](SECURITY.md)).
+
+**Quality**
+
+- SonarQube Cloud analysis on every pull request ([`sonar-project.properties`](sonar-project.properties), [Code quality](CONTRIBUTING.md#code-quality)).
+- An advisory AI code reviewer that runs with least privilege: the model can only read code, and a separate job without a model posts its comment ([`ai-review.yml`](.github/workflows/ai-review.yml), [instructions](.github/ai-review/instructions.md), [AI review](CONTRIBUTING.md#ai-review)).
+
+**Privacy by design**
+
+- Pre-commit hooks reject face images, recordings, array and model files, which could hold biometric data, and CI runs the same hooks ([`.pre-commit-config.yaml`](.pre-commit-config.yaml), [Local checks](CONTRIBUTING.md#local-checks)).
+
+**Process**
+
+- Two-week sprints with a public sprint issue, tickets with acceptance criteria, a Definition of Ready and Done ([Sprints](CONTRIBUTING.md#sprints), [issue templates](.github/ISSUE_TEMPLATE)).
+- GitHub configuration as code: one script applies and verifies the rulesets, labels, project board and security settings ([`github-setup.sh`](scripts/github-setup.sh), [README](scripts/README.md#github-setupsh)).
+- Written rules for AI coding agents ([`AGENTS.md`](AGENTS.md)).
+
+## Planned architecture
+
+None of this is built yet; it is the target design.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/architecture-dark.png">
+  <img alt="Planned architecture: the door reader, its simulator and the admin panel are untrusted clients of access-service, which uses Redis, PostgreSQL with pgvector, Garage object storage, Keycloak, an optional decision-agent and biometric-service. Experiments run the biometric models and log runs to MLflow." src="docs/assets/architecture-light.png">
+</picture>
+
+Diagram source: [`docs/assets/architecture.mmd`](docs/assets/architecture.mmd).
+
+The door reader is a thin client and is not trusted: it only sends camera frames, and every decision is made on the server. The dashed box marks what the server does not trust; the dashed node is optional.
+
+- **access-service** – Java 25, Spring Boot 4: sessions, policies, decisions, audit log, login through Keycloak with a Backend-for-Frontend (tokens stay on the server).
+- **biometric-service** – Python 3.12, FastAPI, ONNX Runtime: face detection and recognition (classical LBP and neural SFace), passive liveness detection, active challenge.
 - **web panel** – React, TypeScript, Vite: users, face enrolment, live view of access attempts.
-- **data** – PostgreSQL with pgvector, Redis, S3-compatible object storage for experiment recordings.
+- **data** – PostgreSQL with pgvector for face templates, Redis for session state, S3-compatible object storage (Garage) for recordings and model artefacts.
+- **research** – MLflow tracks every experiment run and model version, so each number in the thesis can be reproduced.
 
-```mermaid
-flowchart LR
-  reader["Door reader / simulator"] -- WebSocket --> access["access-service<br/>(Spring Boot)"]
-  panel["Web panel<br/>(React)"] -- REST / STOMP --> access
-  access -- REST --> bio["biometric-service<br/>(FastAPI, ONNX)"]
-  access --> db[("PostgreSQL + pgvector")]
-  access --> redis[("Redis")]
-  panel -. OIDC .-> kc["Keycloak"]
-```
-
-## Research
+## Planned study
 
 The study compares recognition variants (classical **K** vs neural **S**) combined with defence layers (none, passive liveness **P**, liveness + active challenge **W**), reporting:
 
@@ -31,6 +102,8 @@ The study compares recognition variants (classical **K** vs neural **S**) combin
 - **FNIR / FPIR** for the door reader, which identifies a person among all N enrolled people (1:N)
 - **APCER / BPCER** (ISO/IEC 30107-3) for the attack detection layers, and **IAPAR** for attacks with an enrolled person's face that end in granted access
 - the latency cost of each layer
+
+No results yet. Every number will come from an experiment that can be repeated.
 
 ## Repository layout
 
@@ -44,21 +117,21 @@ services/biometric-service/   Python / FastAPI
 services/decision-agent/      optional decision stage (Python)
 deploy/                       Docker Compose, later Helm
 experiments/                  experiment definitions and analysis
-docs/                         system documentation (MkDocs)
+docs/                         system documentation
 scripts/                      repository maintenance (GitHub configuration)
 ```
 
 ## Getting started
 
-Prerequisites: Docker with Docker Compose, Java 25, Python 3.12 with [uv](https://docs.astral.sh/uv/), Node.js LTS. Run instructions will be added together with the first runnable service.
+There is no runnable service yet. To work on the repository today you need Git and [pre-commit](CONTRIBUTING.md#local-checks). Tool versions for the services are pinned in [`.sdkmanrc`](.sdkmanrc), [`.python-version`](.python-version) and [`.node-version`](.node-version); run instructions will be added with the first runnable service.
 
 ## Contributing
 
-The plan and current work are on the public [project board](https://github.com/users/Piotr-Gajewski/projects/2). How work is done is described in [CONTRIBUTING.md](CONTRIBUTING.md); instructions for AI coding agents are in [AGENTS.md](AGENTS.md).
+How work is done is described in [CONTRIBUTING.md](CONTRIBUTING.md); instructions for AI coding agents are in [AGENTS.md](AGENTS.md). Bug reports and ideas are welcome as [issues](https://github.com/Piotr-Gajewski/face-access-system/issues).
 
 ## Data and privacy
 
-This repository never contains biometric data, recordings, datasets, secrets or model weights with restricted licences. Models are listed in a model registry with their source and licence.
+This repository never contains biometric data, recordings, datasets, secrets or model weights with restricted licences. Models will be listed in a model registry with their source and licence.
 
 ## License
 

@@ -1,0 +1,52 @@
+%%{init: {"flowchart": {"wrappingWidth": 320}}}%%
+flowchart TB
+  %% Source of architecture-light.png and architecture-dark.png: regenerate both after a change (docs/assets/README.md).
+  %% The non-breaking spaces (#160;) after the server title move it to the top-left corner,
+  %% because Mermaid has no option to align a subgraph title.
+  subgraph research["Research and MLOps"]
+    mlflow["<b>MLflow</b><br/>runs, model registry"]
+    exp["<b>Experiments</b><br/>LFW and anti-spoofing<br/>datasets, metrics"]
+  end
+
+  subgraph clients["Untrusted clients"]
+    direction LR
+    panel["<b>Admin panel</b><br/>React, TypeScript"]
+    reader["<b>Door reader</b><br/>Raspberry Pi Zero 2 W<br/>NoIR camera, radar, relay"]
+    sim["<b>Reader simulator</b><br/>webcam, video file<br/>or a recorded session"]
+  end
+
+  subgraph server["Server: Docker Compose, later Kubernetes#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;#160;"]
+    access["<b>access-service</b><br/>Java 25, Spring Boot 4<br/>sessions, policies, decisions, audit log"]
+    kc["<b>Keycloak</b><br/>login (OIDC)"]
+    redis[("<b>Redis</b><br/>sessions, challenge state")]
+    pg[("<b>PostgreSQL + pgvector</b><br/>people, face templates, audit log")]
+    s3[("<b>Garage</b> (S3 API)<br/>recordings, MLflow artefacts")]
+    agent["<b>decision-agent</b><br/>optional, can only<br/>make a decision stricter"]
+    bio["<b>biometric-service</b><br/>Python, FastAPI, ONNX Runtime<br/>recognition K, S · liveness P · challenge W"]
+  end
+
+
+  panel -- "REST, STOMP (BFF)" --> access
+  reader -- "frames bound to the session" --> access
+  sim -- "replays, injection attacks" --> access
+  access -- OIDC --> kc
+  access --> redis
+  access --> pg
+  access --> s3
+  access -. REST .-> agent
+  access -- REST --> bio
+  mlflow -- "logs runs" --- exp
+  exp -- "runs the models" --> bio
+  classDef client fill:#fff4e6,stroke:#d9480f,color:#1f2328
+  classDef service fill:#e7f0ff,stroke:#1c5fd1,color:#1f2328
+  classDef store fill:#ebf7ee,stroke:#2b8a3e,color:#1f2328
+  classDef optional fill:#f6f8fa,stroke:#8c959f,stroke-dasharray:5 4,color:#1f2328
+  classDef ml fill:#f3eaff,stroke:#7048e8,color:#1f2328
+  class reader,sim,panel client
+  class access,bio,kc service
+  class pg,redis,s3 store
+  class agent optional
+  class exp,mlflow ml
+  style clients fill:transparent,stroke:#d9480f,stroke-dasharray:6 4
+  style server fill:transparent,stroke:#1c5fd1
+  style research fill:transparent,stroke:#7048e8
