@@ -40,6 +40,8 @@ LABELS=(
   "type: spike|F9D0C4|Time-boxed research or proof of concept"
   "security|000000|Security-relevant change"
   "blocked|E99695|Waiting for something outside the ticket"
+  # A sprint issue is not a ticket, so it has this label instead of an area: and a type: label.
+  "sprint|0052CC|Sprint goal, plan, review and retrospective (not a ticket)"
   # Added to a pull request by the owner to request another AI review; the workflow removes it.
   "ai-review|7057FF|Request another AI review (.github/workflows/ai-review.yml)"
   # release-please creates and uses these names; listed so they keep a colour and a description
@@ -77,7 +79,7 @@ Planning board for a master'\''s thesis project: a spoof-resistant face recognit
 
 ## How I work
 
-- **Lightweight Scrum, solo:** two-week sprints, short planning at the start, a few sentences of retrospective at the end.
+- **Lightweight Scrum, solo:** two-week sprints. Each sprint has a *Sprint N* issue with the goal and the plan at the start and the review and the retrospective at the end ([Sprints](https://github.com/Piotr-Gajewski/face-access-system/blob/main/CONTRIBUTING.md#sprints)).
 - **One ticket = one branch = one pull request** with `Closes #N`; merged (squash) only after CI passes.
 - **Columns:** Backlog → Ready → In Progress → In review → Done. A ticket becomes *Ready* only when it meets the [Definition of Ready](https://github.com/Piotr-Gajewski/face-access-system/blob/main/CONTRIBUTING.md#definition-of-ready).
 - **Size** instead of story points: S (up to a day), M (2–3 days), L (about a week – material to split).

@@ -1,0 +1,80 @@
+name: Sprint
+description: Goal, plan, review and retrospective of one two-week sprint. Opened at planning, closed at the review.
+title: "Sprint "
+labels: ["sprint"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A sprint issue is not a ticket: no `area:` or `type:` label and no size. Set its **Sprint** field on the project board, so the goal shows on the board during the sprint. How sprints work: [CONTRIBUTING.md](https://github.com/Piotr-Gajewski/face-access-system/blob/main/CONTRIBUTING.md#sprints).
+
+        This repository is public: **no thesis text, drafts or supervisor comments** here.
+  - type: input
+    id: goal
+    attributes:
+      label: Sprint goal
+      description: One sentence. What works or which result exists at the end of the sprint.
+      placeholder: First measured result from the biometric-service package
+    validations:
+      required: true
+  - type: input
+    id: dates
+    attributes:
+      label: Dates
+      description: Two weeks, from Monday to the Sunday of the following week.
+      placeholder: 2026-12-07 – 2026-12-20
+    validations:
+      required: true
+  - type: input
+    id: capacity
+    attributes:
+      label: Capacity
+      description: Days actually available for work. An absence makes the plan smaller; it does not move the end of the sprint.
+      placeholder: 8 days (2 days of university matters)
+    validations:
+      required: true
+  - type: textarea
+    id: planned
+    attributes:
+      label: Planned tickets
+      description: Ready tickets that fit the capacity, in the order they will be done.
+      value: |
+        - [ ] #
+    validations:
+      required: true
+  - type: textarea
+    id: stretch
+    attributes:
+      label: Stretch tickets
+      description: Taken only when the plan is done early.
+      value: |
+        - [ ] #
+  - type: textarea
+    id: done
+    attributes:
+      label: "Review: done"
+      description: Filled in at the review. Tickets and pull requests that were merged, and the release.
+      value: _Filled in at the review._
+  - type: textarea
+    id: not-done
+    attributes:
+      label: "Review: not done and why"
+      description: Each unfinished ticket moves to the next sprint or back to the backlog, with one sentence why.
+      value: _Filled in at the review._
+  - type: textarea
+    id: demo
+    attributes:
+      label: "Review: demo"
+      description: What can be shown at the end of the sprint, and how to run it.
+      value: _Filled in at the review._
+  - type: textarea
+    id: retrospective
+    attributes:
+      label: Retrospective
+      description: A few sentences each.
+      value: |
+        **Went well:**
+
+        **Went badly:**
+
+        **What to change:**
