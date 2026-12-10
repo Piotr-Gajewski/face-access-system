@@ -25,7 +25,12 @@ flowchart LR
 
 ## Research
 
-The study compares recognition variants (classical **K** vs neural **S**) combined with defence layers (none, passive liveness **P**, liveness + active challenge **W**), reporting APCER/BPCER (ISO/IEC 30107-3), FAR/FRR and the latency cost of each layer.
+The study compares recognition variants (classical **K** vs neural **S**) combined with defence layers (none, passive liveness **P**, liveness + active challenge **W**), reporting:
+
+- **FMR / FNMR and EER** for face comparison on LFW pairs
+- **FNIR / FPIR** for the door reader, which identifies a person among all N enrolled people (1:N)
+- **APCER / BPCER** (ISO/IEC 30107-3) for the attack detection layers, and **IAPAR** for attacks with an enrolled person's face that end in granted access
+- the latency cost of each layer
 
 ## Repository layout
 
