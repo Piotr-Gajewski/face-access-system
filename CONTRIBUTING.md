@@ -159,6 +159,17 @@ To release a version other than the computed one, add a `Release-As: X.Y.Z` foot
 - Each ticket has one `area:` and one `type:` label and a size: **S** (up to one day), **M** (2–3 days) or **L** (about a week). An L ticket may wait in the backlog as material to split; only its smaller parts become *Ready*.
 - A **spike** answers a question within a time box set in advance. Its result is a comment on the issue, not production code. When the time is up, it ends, even without a full answer.
 
+### Sprints
+
+Work is planned in two-week sprints that start on a Monday. Each sprint has one issue, *Sprint N*, created from the [sprint template](.github/ISSUE_TEMPLATE/6-sprint.yml). It holds the goal, the plan, the review and the retrospective, so the history of the project can be read sprint by sprint ([`sprint` label](https://github.com/Piotr-Gajewski/face-access-system/issues?q=label%3Asprint)).
+
+1. **Planning (first day):** count the days actually available. An absence makes the plan smaller; it does not move the end of the sprint. Write the goal in one sentence and pick *Ready* tickets that serve it and fit the capacity, plus a few stretch tickets. Set the **Sprint** field of each ticket on the project board. Open the sprint issue with the goal, the capacity, the planned and the stretch tickets, and set its Sprint field too, so the goal shows on the board.
+2. **During the sprint:** tickets follow the [workflow](#workflow). When the plan changes, say why in a comment on the sprint issue.
+3. **Review (last day):** each unfinished ticket moves to the next sprint or back to the backlog, with one sentence why on the ticket. Fill in the review in the sprint issue (what was done, what was not and why, what can be shown) and the retrospective (what went well, what went badly, what to change), then close it.
+4. **Release:** when `main` has changes since the last release, merge the release pull request ([Releases](#releases)).
+
+A sprint issue is not a ticket: it has only the `sprint` label, no `area:` or `type:` label and no size, and the Definition of Ready and Done do not apply to it. Like every issue here, it contains no thesis text.
+
 ### Definition of Ready
 
 A ticket can enter a sprint when:
