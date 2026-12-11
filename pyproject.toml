@@ -1,0 +1,81 @@
+# uv workspace of all Python code in this repository (why: libs/face-analysis/README.md).
+# The root is not a package. One uv.lock pins the same versions for every member, so experiments
+# measure the code and libraries the system runs. Commands: AGENTS.md, "Build and test".
+[tool.uv.workspace]
+members = ["libs/face-analysis", "services/biometric-service"]
+
+[tool.uv]
+# A release is used a week after upload at the earliest, like the Dependabot cooldown, so a
+# hijacked release has time to be found and pulled (CONTRIBUTING.md, "Dependency updates").
+exclude-newer = "1 week"
+
+# Tools for every member. ruff is not here: its version is pinned once, in .pre-commit-config.yaml.
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+extend-select = [
+    "B",    # flake8-bugbear: likely bugs
+    "I",    # isort: import order
+    "UP",   # pyupgrade: syntax of the target Python version
+    "S",    # flake8-bandit: security
+    "SIM",  # flake8-simplify
+    "RUF",  # ruff's own rules
+    "PT",   # flake8-pytest-style
+    "TID",  # flake8-tidy-imports, for banned-api below
+]
+
+[tool.ruff.lint.isort]
+# The members' src directories are not on ruff's search path
+known-first-party = ["face_analysis", "biometric_service"]
+
+[tool.ruff.lint.per-file-ignores]
+# assert is how pytest checks; subprocess runs only the test's own interpreter
+"**/tests/**" = ["S101", "S603"]
+# The HTTP layer is the only place that may import the web framework.
+"services/biometric-service/**" = ["TID251"]
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"fastapi".msg = "Only services/biometric-service may import FastAPI; keep face-analysis free of web code (libs/face-analysis/README.md)."
+"starlette".msg = "Only services/biometric-service may import Starlette; keep face-analysis free of web code (libs/face-analysis/README.md)."
+"uvicorn".msg = "Only services/biometric-service may import uvicorn; keep face-analysis free of web code (libs/face-analysis/README.md)."
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+files = [
+    "libs/face-analysis/src",
+    "libs/face-analysis/tests",
+    "services/biometric-service/src",
+    "services/biometric-service/tests",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["libs/face-analysis/tests", "services/biometric-service/tests"]
+# importlib: test files of different members may share a name
+addopts = ["--import-mode=importlib", "--strict-markers", "--strict-config"]
+xfail_strict = true
+# A deprecation in a dependency fails the tests instead of scrolling past in the log
+filterwarnings = ["error"]
+
+[tool.coverage.run]
+source_pkgs = ["face_analysis", "biometric_service"]
+branch = true
+# Paths relative to the repository root, as SonarQube Cloud expects them
+relative_files = true
+
+[tool.coverage.report]
+fail_under = 80
+show_missing = true
+skip_covered = true
+exclude_also = ['if __name__ == "__main__":']
+
+[dependency-groups]
+dev = [
+    "httpx2>=2.18.0",
+    "mypy>=2.4.1",
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+]

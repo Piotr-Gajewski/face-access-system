@@ -96,18 +96,63 @@ jobs:
       - name: Test the AI review formatter
         run: bash scripts/tests/format-ai-review.test.sh
 
+  biometric-service:
+    # The Python uv workspace: libs/face-analysis and services/biometric-service.
+    # ruff and the uv.lock check run in the pre-commit job; mypy runs only here, because it is slow.
+    # No path filter: the coverage report must reach every SonarQube Cloud analysis, and files
+    # outside the service (pyproject.toml, uv.lock, .python-version) change it too.
+    name: biometric-service
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
+        with:
+          # Same uv as on the development machine; Dependabot does not update this input.
+          version: "0.13.9"
+          require-checksums: true
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+
+      - name: Install the workspace from the lock file
+        run: uv sync --locked --all-packages
+
+      - name: Type check
+        run: uv run --no-sync mypy
+
+      - name: Test with coverage
+        run: uv run --no-sync pytest --cov --cov-report=xml:coverage.xml --cov-report=term-missing
+
+      - name: Keep the coverage report for SonarQube Cloud
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: coverage
+          path: coverage.xml
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Build the image
+        run: docker build --file services/biometric-service/Dockerfile --tag biometric-service:ci .
+
+      # Starts without a GPU, runs as a non-root user and answers /health.
+      - name: Smoke test the image
+        run: bash services/biometric-service/scripts/smoke-test-image.sh biometric-service:ci
+
   sonarqube:
-    # Code quality analysis in SonarQube Cloud (sonar-project.properties). The quality gate result
-    # is reported on the pull request by the SonarQube Cloud app, not by this job: the job fails
-    # only if the analysis itself fails.
-    #
-    # Not in `needs` of `ci` yet, so an outage of SonarQube Cloud cannot block merging while there
-    # is no application code. With the first service skeleton it waits for the quality gate
-    # (sonar.qualitygate.wait=true) and joins `needs` (CONTRIBUTING.md, "Code quality").
+    # Code quality analysis in SonarQube Cloud (sonar-project.properties), with the coverage
+    # report of the biometric-service job. The job waits for the quality gate and fails when the
+    # gate fails (sonar.qualitygate.wait=true); as part of `needs` of `ci` the gate is required
+    # (CONTRIBUTING.md, "Code quality").
     #
     # Pull requests from forks and from Dependabot get no Actions secrets, so they skip the analysis.
     # A skipped job is not a failure.
     name: sonarqube
+    needs: [biometric-service]
     if: >-
       github.event_name == 'push' ||
       (github.event.pull_request.head.repo.full_name == github.repository &&
@@ -123,6 +168,11 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - name: Get the coverage report
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: coverage
+
       # Downloads the Sonar Scanner CLI and verifies its signature.
       - uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16  # v8.5.1
         env:
@@ -131,10 +181,10 @@ jobs:
   ci:
     # The required check of this workflow in the main ruleset (pr-title.yml adds the other one).
     # It always runs and fails if any job in `needs` did not succeed, so new jobs (also ones skipped
-    # by path filters) need no ruleset change: add them to `needs` (`sonarqube` is not there yet).
+    # by path filters) need no ruleset change: add them to `needs`.
     name: ci
     if: always()
-    needs: [pre-commit, gitleaks-history, script-tests]
+    needs: [pre-commit, gitleaks-history, script-tests, biometric-service, sonarqube]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: {}

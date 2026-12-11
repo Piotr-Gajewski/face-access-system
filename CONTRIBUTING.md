@@ -45,6 +45,9 @@ The first run downloads the hook tools into `~/.cache/pre-commit` and takes a fe
 | ShellCheck | Lints shell scripts. |
 | actionlint | Lints GitHub Actions workflows: syntax, expressions, job dependencies and the shell in `run:` steps. |
 | zizmor | Finds security problems in workflows and `dependabot.yml`: actions not pinned to a commit SHA, broad `permissions`, template injection, credentials left by checkout. Runs offline. |
+| ruff | Lints (`ruff check --fix`) and formats (`ruff format`) Python code. The configuration is in the root [`pyproject.toml`](pyproject.toml); the hook is the only pin of the ruff version. Fixes stop the commit like the whitespace hooks. |
+| uv lock | Rejects a `uv.lock` that does not match the `pyproject.toml` files of the workspace. Run `uv lock` and commit the result. |
+| hadolint | Lints Dockerfiles. Runs in a Docker container, so Docker must be running. |
 | nbstripout | Removes cell outputs from Jupyter notebooks, because they can embed images as base64. Like the whitespace hooks, it fixes the file and stops the commit. |
 | Forbid media | Rejects images, audio and video outside `docs/assets/`, because photos and recordings of faces must never be committed. |
 | Forbid arrays and models | Rejects array, pickle and model files (`.npy`, `.pkl`, `.h5`, `.onnx`, `.pt`, `.safetensors` and others) everywhere, because they can hold face embeddings. `.gitignore` alone is not enough: `git add -f` bypasses it. |
@@ -64,10 +67,12 @@ The first run downloads the hook tools into `~/.cache/pre-commit` and takes a fe
 | `pre-commit` | `pre-commit run --all-files`: the same hooks and versions as on your machine. |
 | `gitleaks (history)` | Scans every commit for secrets. The pre-commit hook sees only staged changes, and the commits of a pull request stay on GitHub after a squash merge. |
 | `script tests` | Tests of the repository scripts, such as the pull request title check and the AI review formatter. |
-| `sonarqube` | Sends the code to SonarQube Cloud for analysis ([Code quality](#code-quality)). |
+| `biometric-service` | The Python workspace: installs it from `uv.lock`, runs mypy and the tests with coverage, builds the image of biometric-service and smoke tests it (starts without a GPU, runs as a non-root user, answers `/health`). |
+| `sonarqube` | Sends the code and the coverage report to SonarQube Cloud and waits for the quality gate ([Code quality](#code-quality)). |
 | `ci` | Always runs and fails if a job in its `needs` failed or was cancelled. |
 
-- **`ci` is the required check of this workflow** in the `main` ruleset. A job skipped by a path filter would never report, and a pull request that requires it would wait forever. A new job is added to `needs` of `ci`, not to the ruleset. The one exception for now is `sonarqube` ([Code quality](#code-quality)).
+- **`ci` is the required check of this workflow** in the `main` ruleset. A job skipped by a path filter would never report, and a pull request that requires it would wait forever. A new job is added to `needs` of `ci`, not to the ruleset.
+- **No path filters yet.** Every job runs on every pull request. The tests are fast, and the coverage report must reach every SonarQube Cloud analysis.
 - **`pr-title` is the other required check.** [`.github/workflows/pr-title.yml`](.github/workflows/pr-title.yml) checks the pull request title ([Commits](#commits)). It is a workflow of its own because it also runs when the title or description is edited, and that must not re-run all of CI.
 - **Actions are pinned to full commit SHAs** with the version in a comment (`uses: owner/action@<sha>  # vX.Y.Z`). A tag can be moved to other code, as in the Trivy supply chain attack in March 2026. The repository setting that requires SHA pinning is on, so a workflow that uses an action by tag fails.
 - **Least privilege:** the workflow sets `permissions: {}` and each job asks only for what it needs. Checkout uses `persist-credentials: false`. The repository default for the token is read-only (`scripts/github-setup.sh`).
@@ -82,11 +87,12 @@ The first run downloads the hook tools into `~/.cache/pre-commit` and takes a fe
 
 ### Code quality
 
-[SonarQube Cloud](https://sonarcloud.io) measures code quality: bugs, code smells, duplication, security hotspots and, later, test coverage. The `sonarqube` job in `ci.yml` runs the analysis on every pull request and every push to `main`; the project settings are in [`sonar-project.properties`](sonar-project.properties). Automatic analysis in SonarQube Cloud is off, so the analysis runs only from CI, with the scanner version pinned like every other action.
+[SonarQube Cloud](https://sonarcloud.io) measures code quality: bugs, code smells, duplication, security hotspots and test coverage. The `sonarqube` job in `ci.yml` runs the analysis on every pull request and every push to `main`; the project settings are in [`sonar-project.properties`](sonar-project.properties). Automatic analysis in SonarQube Cloud is off, so the analysis runs only from CI, with the scanner version pinned like every other action.
 
-- **The quality gate result** shows on the pull request as a check and a comment from the SonarQube Cloud app. The project uses the default gate, *Sonar way*, which judges new code only.
+- **The quality gate is required.** The job waits for the gate and fails when it fails (`sonar.qualitygate.wait=true`), and `sonarqube` is in `needs` of `ci`, so the ruleset needs no extra check. The project uses the default gate, *Sonar way*, which judges new code only, including at least 80% coverage. The result also shows on the pull request as a comment from the SonarQube Cloud app.
+- **Coverage** comes from the `biometric-service` job: pytest writes `coverage.xml`, and the `sonarqube` job downloads it. Locally, `uv run pytest --cov` fails below 80% too. A new component adds its tests directory to `sonar.tests` and `sonar.exclusions` and its coverage report to the analysis.
 - **Pull requests from forks and from Dependabot skip the analysis.** GitHub gives them no Actions secrets, so the job would fail without the token. A skipped job is not a failure.
-- **The quality gate is not a required check yet.** There is no application code, and `sonarqube` is not in `needs` of `ci`, so an outage of SonarQube Cloud cannot block merging. The pull request of the first service skeleton adds the coverage report to the analysis, makes the job wait for the quality gate and fail when the gate fails (`sonar.qualitygate.wait=true`) and adds `sonarqube` to `needs` of `ci`. The gate is then required through `ci`, and the ruleset needs no change.
+- **An outage of SonarQube Cloud blocks merging**, since the gate is required. Wait for it, or re-run the job when the service is back; do not remove the job from `needs`.
 - **The token** is the `SONAR_TOKEN` Actions secret and nowhere else. Setup and what to do if it leaks: [scripts/README.md](scripts/README.md#actions-secrets-and-sonarqube-cloud).
 - **Issues** found by SonarQube Cloud are fixed, or marked in SonarQube Cloud as accepted or false positive with a comment that says why.
 
@@ -104,13 +110,15 @@ The first run downloads the hook tools into `~/.cache/pre-commit` and takes a fe
 
 ### Dependency updates
 
-Dependabot ([`.github/dependabot.yml`](.github/dependabot.yml)) checks GitHub Actions and pre-commit hooks every week and opens one grouped pull request per ecosystem. A new release waits 7 days before it is proposed.
+Dependabot ([`.github/dependabot.yml`](.github/dependabot.yml)) checks GitHub Actions, pre-commit hooks, the Python packages in `uv.lock` and the base images of Dockerfiles every week and opens one grouped pull request per ecosystem. A new release waits 7 days before it is proposed. uv applies the same week itself: `exclude-newer = "1 week"` in the root [`pyproject.toml`](pyproject.toml) makes `uv lock` and `uv add` ignore files uploaded in the last 7 days.
 
 Review such a pull request like any other:
 
 - Read the release notes of each update.
 - Check that each new SHA is the commit of the release tag in the upstream repository. For an annotated tag, this is the commit the tag points to, not the tag object.
-- Keep the gitleaks version in `ci.yml` (`GITLEAKS_VERSION` and `GITLEAKS_SHA256`) in step with the gitleaks hook. The uv version in `ci.yml` is also updated by hand. Dependabot updates neither.
+- Keep the gitleaks version in `ci.yml` (`GITLEAKS_VERSION` and `GITLEAKS_SHA256`) in step with the gitleaks hook. Dependabot does not update it.
+- Keep one uv version in three places: `version` of `setup-uv` in `ci.yml` (updated by hand), the `uv-pre-commit` hook and the `ghcr.io/astral-sh/uv` image in `services/biometric-service/Dockerfile`. When Dependabot updates one of the last two, update the others in the same pull request.
+- The hadolint hook runs an image pinned by digest in its `entry`. Dependabot updates only the hook's `rev`: change the image tag and digest to the same release by hand.
 
 ## Commits
 

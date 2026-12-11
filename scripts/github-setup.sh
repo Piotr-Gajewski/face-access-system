@@ -102,7 +102,7 @@ WORKFLOW_CAN_CREATE_AND_APPROVE_PRS=true
 # or removes languages. CODEQL_LANGUAGES are the languages that must be analysed: a component in
 # Java, Python or TypeScript adds its language here (java-kotlin, python, javascript-typescript).
 CODEQL_QUERY_SUITE="extended"            # default queries plus ones with slightly lower precision
-CODEQL_LANGUAGES=(actions)
+CODEQL_LANGUAGES=(actions python)
 
 # GitHub Actions secrets that must exist. The API shows only their names; the values are set by hand
 # (scripts/README.md). SONAR_TOKEN: SonarQube Cloud analysis in ci.yml. CLAUDE_CODE_OAUTH_TOKEN: the

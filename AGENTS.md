@@ -32,7 +32,8 @@ The directories exist, but most contain only a `README.md` so far. Check what is
 | Path | Content |
 |---|---|
 | `services/access-service/` | Java 25, Spring Boot 4: sessions, policies, decisions, audit log |
-| `services/biometric-service/` | Python 3.12, FastAPI, ONNX Runtime: detection, recognition, liveness |
+| `libs/face-analysis/` | Python 3.12: detection, recognition and liveness logic, without a web framework; used by the service and by experiments |
+| `services/biometric-service/` | Python 3.12, FastAPI, ONNX Runtime: HTTP layer over `face-analysis` |
 | `services/decision-agent/` | Python, optional: last decision stage on model results and metadata |
 | `web/` | React, TypeScript, Vite: admin panel |
 | `device/` | door reader and simulator |
@@ -45,12 +46,20 @@ Access decisions are made only on the server. The door reader is a thin client a
 
 ## Build and test
 
-There is no application code yet, so there is nothing to build or test.
+Python code is one uv workspace ([`pyproject.toml`](pyproject.toml), one `uv.lock`): `libs/face-analysis` and `services/biometric-service`. Run these from the repository root:
+
+- `uv sync --locked --all-packages` installs every member and the dev tools into `.venv`.
+- `uv run pytest --cov` runs the tests of all members; coverage below 80% fails.
+- `uv run mypy` type checks in strict mode (CI only, not a pre-commit hook).
+- ruff is not a dev dependency: `pre-commit run ruff-check --all-files` and `pre-commit run ruff-format --all-files` use the pinned version.
+- `uv add --package <member> <name>` adds a dependency to one member; `uv add --dev <name>` adds a tool for all.
+
+Commands of the service itself (image, smoke test, OpenAPI contract): [services/biometric-service/AGENTS.md](services/biometric-service/AGENTS.md).
 
 Checks and scripts:
 
 - `pre-commit run --all-files` runs all checks, including ShellCheck on shell scripts and actionlint and zizmor on workflows ([CONTRIBUTING.md](CONTRIBUTING.md#local-checks)). Never commit with `--no-verify`. New files are checked only after `git add`.
-- CI runs the same hooks, a gitleaks scan of the whole history and the script tests (`bash scripts/tests/check-pr-title.test.sh`, `bash scripts/tests/format-ai-review.test.sh`). The required checks are `ci` and `pr-title` ([CONTRIBUTING.md](CONTRIBUTING.md#continuous-integration)). A new CI job goes into `needs` of `ci`; the `sonarqube` job is the one exception until the first service skeleton ([CONTRIBUTING.md](CONTRIBUTING.md#code-quality)). Pin every action to a full commit SHA with the version in a comment.
+- CI runs the same hooks, a gitleaks scan of the whole history and the script tests (`bash scripts/tests/check-pr-title.test.sh`, `bash scripts/tests/format-ai-review.test.sh`). The required checks are `ci` and `pr-title` ([CONTRIBUTING.md](CONTRIBUTING.md#continuous-integration)). A new CI job goes into `needs` of `ci`. The SonarQube Cloud quality gate is required through `ci` ([CONTRIBUTING.md](CONTRIBUTING.md#code-quality)). Pin every action to a full commit SHA with the version in a comment.
 - The AI review ([CONTRIBUTING.md](CONTRIBUTING.md#ai-review)) comments on a pull request when it becomes ready for review. It is advice for the owner and never a required check. Do not make your work depend on it, and do not change its instructions to get a different verdict on your own change.
 - Pull request titles follow Conventional Commits; the `pr-title` check rejects others ([CONTRIBUTING.md](CONTRIBUTING.md#commits)). release-please builds versions and `CHANGELOG.md` from them ([CONTRIBUTING.md](CONTRIBUTING.md#releases)); never edit its release pull request by hand.
 - `bash scripts/github-setup.sh --check` verifies the GitHub configuration and changes nothing. Never run it without `--check` unless the owner asks: it changes live GitHub settings.

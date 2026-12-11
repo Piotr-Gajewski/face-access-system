@@ -46,6 +46,35 @@ repos:
       - id: zizmor
         args: [--offline, --no-progress]
 
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    # The only pin of ruff: it is not a dev dependency, so local runs and CI use this version
+    rev: 9026c9127e153371d7a78dfcb0c45ae2046a3d10  # frozen: v0.17.6
+    hooks:
+      # Configuration: [tool.ruff] in pyproject.toml
+      - id: ruff-check
+        args: [--fix]
+      - id: ruff-format
+
+  - repo: https://github.com/astral-sh/uv-pre-commit
+    # Keep in step with the uv version in ci.yml and in services/biometric-service/Dockerfile
+    rev: 00eaed0068329eb6ca6bcb8de7b46c372d8d1c19  # frozen: 0.13.9
+    hooks:
+      # Fails when uv.lock does not match the pyproject.toml files; fix it with `uv lock`.
+      # The hook's own pattern sees only the root pyproject.toml, not the workspace members'.
+      - id: uv-lock
+        args: [--check]
+        files: (^|/)(uv\.lock|pyproject\.toml|uv\.toml)$
+
+  - repo: https://github.com/hadolint/hadolint
+    rev: 2eece55955ced00200be9729e9728cb7dacca505  # frozen: v2.15.1
+    hooks:
+      # The hook runs ghcr.io/hadolint/hadolint without a tag (latest); this entry pins the image
+      # of the same release by digest. Dependabot does not update it: change it with `rev`.
+      - id: hadolint-docker
+        entry: ghcr.io/hadolint/hadolint:v2.15.1@sha256:32dac94127fd60b7b7e3fbfc65e1383b9b5e25c9bfd7b8536de7a539fe68a12d hadolint
+        # pre-commit takes Dockerfile.dockerignore for a Dockerfile because of its name
+        exclude: \.dockerignore$
+
   - repo: https://github.com/kynan/nbstripout
     # 0.9.2 is an annotated tag; `autoupdate --freeze` pins the tag object, this is its commit
     rev: 512fa4ac6e4674f3a748e7dd5a546c037ec39edf  # frozen: 0.9.2
