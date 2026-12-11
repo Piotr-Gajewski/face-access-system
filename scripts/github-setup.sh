@@ -98,9 +98,11 @@ WORKFLOW_TOKEN_PERMISSIONS="read"
 WORKFLOW_CAN_CREATE_AND_APPROVE_PRS=true
 
 # CodeQL code scanning in default setup (no workflow file in the repository).
-# GitHub picks the languages it detects and adds new ones by itself, so the script never sends
-# or removes languages. CODEQL_LANGUAGES are the languages that must be analysed: a component in
-# Java, Python or TypeScript adds its language here (java-kotlin, python, javascript-typescript).
+# GitHub picks the languages it detects when the setup is configured, but does not add a language
+# that appears later (python stayed missing after the first Python component was merged). So the
+# script adds the CODEQL_LANGUAGES that are missing and never removes a language. CODEQL_LANGUAGES
+# are the languages that must be analysed: a component in Java, Python or TypeScript adds its
+# language here (java-kotlin, python, javascript-typescript).
 CODEQL_QUERY_SUITE="extended"            # default queries plus ones with slightly lower precision
 CODEQL_LANGUAGES=(actions python)
 
@@ -266,9 +268,13 @@ if apply; then
   # Only when something differs: each change starts a setup run in the background, and a second
   # change while one is running is refused (409).
   CS=$(gh api "repos/$REPO/code-scanning/default-setup" 2>/dev/null)
-  if [[ "$(jq -r '.state' <<<"$CS")" != configured || "$(jq -r '.query_suite' <<<"$CS")" != "$CODEQL_QUERY_SUITE" ]]; then
+  CS_LANGS=$(jq -c '.languages // []' <<<"$CS")
+  MISSING_L=$(jq -nr --argjson have "${CS_LANGS:-[]}" '$ARGS.positional - $have | join(",")' --args "${CODEQL_LANGUAGES[@]}")
+  if [[ "$(jq -r '.state' <<<"$CS")" != configured || "$(jq -r '.query_suite' <<<"$CS")" != "$CODEQL_QUERY_SUITE" || -n "$MISSING_L" ]]; then
     CODEQL_CHANGED=true
-    CODEQL_RUN=$(jq -n --arg q "$CODEQL_QUERY_SUITE" '{state:"configured", query_suite:$q}' \
+    # The languages GitHub already analyses plus the missing ones: a language is never dropped.
+    CODEQL_RUN=$(jq -n --arg q "$CODEQL_QUERY_SUITE" --argjson have "${CS_LANGS:-[]}" \
+      '{state:"configured", query_suite:$q, languages:($have + $ARGS.positional | unique)}' --args "${CODEQL_LANGUAGES[@]}" \
       | gh api -X PATCH "repos/$REPO/code-scanning/default-setup" --input - --jq '.run_url // empty')
   fi
 fi
@@ -317,7 +323,7 @@ if [[ "$CS_STATE" == configured ]] && ! ${CODEQL_CHANGED:-false}; then
     if jq -e --arg l "$lang" '.languages | index($l)' <<<"$CS" >/dev/null; then
       ok "CodeQL analyses $lang"
     else
-      bad "CodeQL does not analyse $lang"
+      bad "CodeQL does not analyse $lang - run the script without --check"
     fi
   done
   EXTRA_L=$(jq -r '.languages[]' <<<"$CS" | grep -vxF "$(printf '%s\n' "${CODEQL_LANGUAGES[@]}")" | paste -sd',' || true)
