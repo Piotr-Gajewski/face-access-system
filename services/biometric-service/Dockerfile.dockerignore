@@ -1,0 +1,13 @@
+# Build context of services/biometric-service/Dockerfile, which is the repository root.
+# Allow list: only what the image needs. Everything else, including data, secrets and other
+# components, never reaches the Docker daemon.
+*
+!pyproject.toml
+!uv.lock
+!libs/face-analysis/pyproject.toml
+!libs/face-analysis/src/
+!services/biometric-service/pyproject.toml
+!services/biometric-service/src/
+
+**/__pycache__
+**/*.pyc

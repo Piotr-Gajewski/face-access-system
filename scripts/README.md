@@ -119,7 +119,7 @@ If the token leaks: deleting the secret does not revoke it. Revoke it at [claude
 
 `REQUIRED_CHECKS` lists the jobs that must pass before a pull request can be merged:
 
-- `ci` summarises the jobs of `ci.yml` in its `needs` ([CONTRIBUTING.md](../CONTRIBUTING.md#continuous-integration)), so a new CI job needs no change here. `sonarqube` is not in `needs` yet ([CONTRIBUTING.md](../CONTRIBUTING.md#code-quality)).
+- `ci` summarises the jobs of `ci.yml` in its `needs` ([CONTRIBUTING.md](../CONTRIBUTING.md#continuous-integration)), so a new CI job needs no change here. The SonarQube Cloud quality gate is required through it ([CONTRIBUTING.md](../CONTRIBUTING.md#code-quality)).
 - `pr-title` checks the pull request title ([CONTRIBUTING.md](../CONTRIBUTING.md#commits)). It is a workflow of its own because it also runs when the title is edited, and that must not re-run all of CI.
 
 Each check must be reported by the GitHub Actions app (`CHECKS_APP_ID`), so no other token can mark it as passed.

@@ -1,0 +1,14 @@
+[project]
+name = "face-analysis"
+# Not published. Releases of the repository are versioned by release-please, not this field.
+version = "0.1.0"
+description = "Face detection, recognition and liveness, without any web framework."
+requires-python = "==3.12.*"
+license = "Apache-2.0"
+# Never add a web framework here: the HTTP layer lives in services/biometric-service,
+# so experiments import this package without a server (README.md).
+dependencies = []
+
+[build-system]
+requires = ["uv_build>=0.13.9,<0.14.0"]
+build-backend = "uv_build"

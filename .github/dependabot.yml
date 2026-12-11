@@ -1,4 +1,5 @@
-# Version updates for the SHA-pinned GitHub Actions and pre-commit hooks.
+# Version updates for the SHA-pinned GitHub Actions and pre-commit hooks, the Python packages
+# in uv.lock and the base images of Dockerfiles.
 # Each ecosystem gets one grouped pull request a week. How to review it: CONTRIBUTING.md, "Dependency updates".
 version: 2
 updates:
@@ -29,3 +30,32 @@ updates:
         patterns: ["*"]
     commit-message:
       prefix: chore
+
+  # The uv workspace: one uv.lock in the repository root for all Python members (libs/face-analysis/README.md).
+  # uv itself also applies a one-week cutoff ([tool.uv] exclude-newer in pyproject.toml).
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    groups:
+      python:
+        patterns: ["*"]
+    commit-message:
+      prefix: build
+
+  # Base images of the service, pinned by digest in its Dockerfile.
+  - package-ecosystem: docker
+    directory: /services/biometric-service
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    groups:
+      docker:
+        patterns: ["*"]
+    commit-message:
+      prefix: build
