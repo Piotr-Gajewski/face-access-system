@@ -58,11 +58,14 @@ Everything listed here exists in the repository today. How it is used day to day
 - Secrets caught three times: gitleaks before each commit, gitleaks on the whole Git history in CI, and GitHub push protection ([`.pre-commit-config.yaml`](.pre-commit-config.yaml), [`ci.yml`](.github/workflows/ci.yml), [`github-setup.sh`](scripts/github-setup.sh)).
 - CodeQL code scanning with the extended query suite; high and critical alerts block merging ([setup](scripts/README.md#codeql), [merge blocking](scripts/README.md#code-scanning-results)).
 - Workflows linted and checked for security problems with actionlint and zizmor; shell scripts with ShellCheck ([`.pre-commit-config.yaml`](.pre-commit-config.yaml)).
+- Container images run as an unprivileged user, from base images pinned by digest, with an allow-listed build context ([`Dockerfile`](services/biometric-service/Dockerfile)).
+- New releases of dependencies wait a week before use, in Dependabot and in uv's resolver, so a hijacked release has time to be found ([`dependabot.yml`](.github/dependabot.yml), [Dependency updates](CONTRIBUTING.md#dependency-updates)).
 - A private channel for vulnerability reports ([`SECURITY.md`](SECURITY.md)).
 
 **Quality**
 
-- SonarQube Cloud analysis on every pull request ([`sonar-project.properties`](sonar-project.properties), [Code quality](CONTRIBUTING.md#code-quality)).
+- SonarQube Cloud analysis with test coverage on every pull request; its quality gate blocks merging ([`sonar-project.properties`](sonar-project.properties), [Code quality](CONTRIBUTING.md#code-quality)).
+- Python checked with ruff, strict mypy and pytest with at least 80% coverage; a test fails when the stored OpenAPI contract of biometric-service differs from the code ([`pyproject.toml`](pyproject.toml), [biometric-service](services/biometric-service/README.md)).
 - An advisory AI code reviewer that runs with least privilege: the model can only read code, and a separate job without a model posts its comment ([`ai-review.yml`](.github/workflows/ai-review.yml), [instructions](.github/ai-review/instructions.md), [AI review](CONTRIBUTING.md#ai-review)).
 
 **Privacy by design**
@@ -107,13 +110,14 @@ No results yet. Every number will come from an experiment that can be repeated.
 
 ## Repository layout
 
-The directories exist; most components have only a README so far.
+The directories exist; biometric-service is a running skeleton, most other components have only a README so far.
 
 ```
 device/                       door reader and simulator
 web/                          admin panel
 services/access-service/      Java / Spring Boot
-services/biometric-service/   Python / FastAPI
+services/biometric-service/   Python / FastAPI: HTTP layer
+libs/face-analysis/           Python: recognition and liveness, shared with experiments
 services/decision-agent/      optional decision stage (Python)
 deploy/                       Docker Compose, later Helm
 experiments/                  experiment definitions and analysis
@@ -123,7 +127,9 @@ scripts/                      repository maintenance (GitHub configuration)
 
 ## Getting started
 
-There is no runnable service yet. To work on the repository today you need Git and [pre-commit](CONTRIBUTING.md#local-checks). Tool versions for the services are pinned in [`.sdkmanrc`](.sdkmanrc), [`.python-version`](.python-version) and [`.node-version`](.node-version); run instructions will be added with the first runnable service.
+You need Git, [pre-commit](CONTRIBUTING.md#local-checks), [uv](https://docs.astral.sh/uv/) and Docker. Tool versions are pinned in [`.sdkmanrc`](.sdkmanrc), [`.python-version`](.python-version) and [`.node-version`](.node-version).
+
+The only runnable service so far is the biometric-service skeleton, which answers a health check: [how to run it](services/biometric-service/README.md#run). Python commands for tests and checks: [AGENTS.md](AGENTS.md#build-and-test).
 
 ## Contributing
 
