@@ -98,11 +98,11 @@ WORKFLOW_TOKEN_PERMISSIONS="read"
 WORKFLOW_CAN_CREATE_AND_APPROVE_PRS=true
 
 # CodeQL code scanning in default setup (no workflow file in the repository).
-# GitHub picks the languages it detects when the setup is configured, but does not add a language
-# that appears later (python stayed missing after the first Python component was merged). So the
-# script adds the CODEQL_LANGUAGES that are missing and never removes a language. CODEQL_LANGUAGES
-# are the languages that must be analysed: a component in Java, Python or TypeScript adds its
-# language here (java-kotlin, python, javascript-typescript).
+# GitHub picks the languages it detects and is meant to add new ones by itself, but that may fail
+# or wait for its language detection. So the script adds the CODEQL_LANGUAGES that are missing and
+# never removes a language; GitHub refuses one it has not detected yet. CODEQL_LANGUAGES are the
+# languages that must be analysed: a component in Java, Python or TypeScript adds its language
+# here (java-kotlin, python, javascript-typescript).
 CODEQL_QUERY_SUITE="extended"            # default queries plus ones with slightly lower precision
 CODEQL_LANGUAGES=(actions python)
 
@@ -271,11 +271,17 @@ if apply; then
   CS_LANGS=$(jq -c '.languages // []' <<<"$CS")
   MISSING_L=$(jq -nr --argjson have "${CS_LANGS:-[]}" '$ARGS.positional - $have | join(",")' --args "${CODEQL_LANGUAGES[@]}")
   if [[ "$(jq -r '.state' <<<"$CS")" != configured || "$(jq -r '.query_suite' <<<"$CS")" != "$CODEQL_QUERY_SUITE" || -n "$MISSING_L" ]]; then
-    CODEQL_CHANGED=true
     # The languages GitHub already analyses plus the missing ones: a language is never dropped.
-    CODEQL_RUN=$(jq -n --arg q "$CODEQL_QUERY_SUITE" --argjson have "${CS_LANGS:-[]}" \
+    # GitHub refuses a language its language detection has not found yet (422).
+    if CODEQL_OUT=$(jq -n --arg q "$CODEQL_QUERY_SUITE" --argjson have "${CS_LANGS:-[]}" \
       '{state:"configured", query_suite:$q, languages:($have + $ARGS.positional | unique)}' --args "${CODEQL_LANGUAGES[@]}" \
-      | gh api -X PATCH "repos/$REPO/code-scanning/default-setup" --input - --jq '.run_url // empty')
+      | gh api -X PATCH "repos/$REPO/code-scanning/default-setup" --input - --jq '.run_url // empty' 2>/dev/null); then
+      CODEQL_CHANGED=true
+      CODEQL_RUN=$CODEQL_OUT
+    else
+      CODEQL_ERROR=$(jq -r '.message // empty' <<<"$CODEQL_OUT" 2>/dev/null)
+      CODEQL_ERROR=${CODEQL_ERROR:-the API call failed}
+    fi
   fi
 fi
 R=$(gh api "repos/$REPO")
@@ -313,6 +319,7 @@ if ${CODEQL_CHANGED:-false}; then
   # While the setup run works, the API can already say "configured" but list no languages yet.
   manual "CodeQL default setup was just changed and is applied by a run in the background (${CODEQL_RUN:-see the Actions tab}); run --check when it has finished"
 else
+  [[ -z "${CODEQL_ERROR:-}" ]] || bad "CodeQL default setup was not changed: $CODEQL_ERROR"
   check_eq "$CS_STATE" configured "CodeQL default setup"
   check_eq "$CS_SUITE" "$CODEQL_QUERY_SUITE" "CodeQL query suite: $CODEQL_QUERY_SUITE"
 fi

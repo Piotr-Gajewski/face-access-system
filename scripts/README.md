@@ -77,7 +77,7 @@ Changing the board can switch its workflows off without a message. The script re
 
 ### CodeQL
 
-The script turns on CodeQL [default setup](https://docs.github.com/en/code-security/code-scanning/enabling-code-scanning/configuring-default-setup-for-code-scanning) with the query suite in `CODEQL_QUERY_SUITE`. GitHub analyses the CodeQL languages it detects when the setup is configured, but it did not add Python when the first Python component was merged. So the script adds the languages from `CODEQL_LANGUAGES` that are missing. It sends the languages already analysed together with the missing ones, so a language that GitHub added is never dropped.
+The script turns on CodeQL [default setup](https://docs.github.com/en/code-security/code-scanning/enabling-code-scanning/configuring-default-setup-for-code-scanning) with the query suite in `CODEQL_QUERY_SUITE`. GitHub analyses the CodeQL languages it detects and is meant to add new ones by itself, but that can fail without notice, and it waits for GitHub's language detection, which can lag behind a merge. So the script adds the languages from `CODEQL_LANGUAGES` that are missing. It sends the languages already analysed together with the missing ones, so a language that GitHub added is never dropped. GitHub refuses a language that its language detection has not found yet (`One or more languages you selected are not present in the repository`, HTTP 422); the script then reports the error, and a later run adds the language.
 
 `CODEQL_LANGUAGES` lists the languages that must be analysed. The check fails when one of them is missing; a run without `--check` adds it. A language that is analysed but not listed is marked with ●.
 
