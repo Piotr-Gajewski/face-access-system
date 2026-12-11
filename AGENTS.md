@@ -17,6 +17,14 @@ This repository is public and its history is permanent. Never add:
 
 Use synthetic data in tests. If you are not sure whether something may be committed, stop and ask. If you find such data already in the repository, do not mention it in a public issue; tell the owner.
 
+## Research data
+
+Datasets and recordings live outside the repository, in `~/data` on the owner's machine. Code reads them; agents do not look at them:
+
+- Never open, display or upload an image or video of a real face, and never print face templates or embeddings. Whatever you read goes to the model provider.
+- Process such data only with code that runs locally. To debug, use synthetic images, print numbers (bounding boxes, scores, counts) or ask the owner to look.
+- Never copy files from `~/data` into the repository, not even into an ignored directory.
+
 ## Layout
 
 The directories exist, but most contain only a `README.md` so far. Check what is there before relying on it.
