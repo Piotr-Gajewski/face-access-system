@@ -8,6 +8,9 @@ members = ["libs/face-analysis", "services/biometric-service"]
 # A release is used a week after upload at the earliest, like the Dependabot cooldown, so a
 # hijacked release has time to be found and pulled (CONTRIBUTING.md, "Dependency updates").
 exclude-newer = "1 week"
+# Install third-party packages only from wheels: building a source distribution runs its setup
+# code. Workspace members are still built. CI and the Dockerfile also pass --no-build.
+no-build = true
 
 # Tools for every member. ruff is not here: its version is pinned once, in .pre-commit-config.yaml.
 

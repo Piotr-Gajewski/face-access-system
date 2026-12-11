@@ -120,7 +120,7 @@ jobs:
           cache-dependency-glob: uv.lock
 
       - name: Install the workspace from the lock file
-        run: uv sync --locked --all-packages
+        run: uv sync --locked --all-packages --no-build
 
       - name: Type check
         run: uv run --no-sync mypy

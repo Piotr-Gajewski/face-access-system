@@ -29,15 +29,16 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     --mount=type=bind,source=pyproject.toml,target=pyproject.toml \
     --mount=type=bind,source=libs/face-analysis/pyproject.toml,target=libs/face-analysis/pyproject.toml \
     --mount=type=bind,source=services/biometric-service/pyproject.toml,target=services/biometric-service/pyproject.toml \
-    uv sync --frozen --no-install-workspace --no-editable --package biometric-service
+    uv sync --frozen --no-build --no-install-workspace --no-editable --package biometric-service
 
 COPY pyproject.toml uv.lock ./
 COPY libs/face-analysis libs/face-analysis
 COPY services/biometric-service services/biometric-service
 
 # Non-editable: the workspace packages are copied into .venv, so the runtime stage needs no sources.
+# --no-build (both steps): third-party packages only from wheels, so no setup code runs at build.
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --locked --no-editable --package biometric-service
+    uv sync --locked --no-build --no-editable --package biometric-service
 
 
 FROM python:3.12.16-slim-trixie@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS runtime
