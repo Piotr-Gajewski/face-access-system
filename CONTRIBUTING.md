@@ -82,7 +82,7 @@ The first run downloads the hook tools into `~/.cache/pre-commit` and takes a fe
 
 [CodeQL](https://codeql.github.com/) looks for security bugs in the code and in the workflows. It runs in GitHub's default setup, not in `ci.yml`: on every pull request, on every push to `main` and once a week. It uses the extended query suite, which adds queries with slightly lower precision to the default ones. Its result shows on the pull request as a separate check. The `main` ruleset blocks merging while that analysis is still running and when it finds an error or a security alert of high or critical severity. The setup is in [`scripts/github-setup.sh`](scripts/github-setup.sh) ([README](scripts/README.md#codeql), [merge blocking](scripts/README.md#code-scanning-results)).
 
-- **A new component in Java, Python or TypeScript** adds its CodeQL language (`java-kotlin`, `python`, `javascript-typescript`) to `CODEQL_LANGUAGES` in the setup script, in the same pull request. GitHub starts analysing a new language by itself, but if that fails it goes back to the old configuration without notice; `bash scripts/github-setup.sh --check` then shows the language as missing.
+- **A new component in Java, Python or TypeScript** adds its CodeQL language (`java-kotlin`, `python`, `javascript-typescript`) to `CODEQL_LANGUAGES` in the setup script, in the same pull request. GitHub starts analysing a new language by itself, but not always and not at once: when `bash scripts/github-setup.sh --check` still shows the language as missing some time after the merge, the owner adds it with a run of the script without `--check`.
 - **Alerts** are in the *Security* tab. Fix an alert, or dismiss it with a reason and a comment that says why it does not apply. Never dismiss an alert without a comment.
 
 ### Code quality
@@ -110,14 +110,15 @@ The first run downloads the hook tools into `~/.cache/pre-commit` and takes a fe
 
 ### Dependency updates
 
-Dependabot ([`.github/dependabot.yml`](.github/dependabot.yml)) checks GitHub Actions, pre-commit hooks, the Python packages in `uv.lock` and the base images of Dockerfiles every week and opens one grouped pull request per ecosystem. A new release waits 7 days before it is proposed. uv applies the same week itself: `exclude-newer = "1 week"` in the root [`pyproject.toml`](pyproject.toml) makes `uv lock` and `uv add` ignore files uploaded in the last 7 days.
+Dependabot ([`.github/dependabot.yml`](.github/dependabot.yml)) checks GitHub Actions, pre-commit hooks, the Python packages in `uv.lock` and the base images of Dockerfiles every week and opens one grouped pull request per ecosystem, without labels. A new release waits 7 days before it is proposed, except for images: registries give no publication date, so the cooldown is often not applied and the pull request says so. uv applies the same week itself: `exclude-newer = "1 week"` in the root [`pyproject.toml`](pyproject.toml) makes `uv lock` and `uv add` ignore files uploaded in the last 7 days.
 
 Review such a pull request like any other:
 
 - Read the release notes of each update.
 - Check that each new SHA is the commit of the release tag in the upstream repository. For an annotated tag, this is the commit the tag points to, not the tag object.
 - Keep the gitleaks version in `ci.yml` (`GITLEAKS_VERSION` and `GITLEAKS_SHA256`) in step with the gitleaks hook. Dependabot does not update it.
-- Keep one uv version in three places: `version` of `setup-uv` in `ci.yml` (updated by hand), the `uv-pre-commit` hook and the `ghcr.io/astral-sh/uv` image in `services/biometric-service/Dockerfile`. When Dependabot updates one of the last two, update the others in the same pull request.
+- Keep one uv release everywhere: the `uv-pre-commit` hook, `version` of `setup-uv` in `ci.yml`, the `ghcr.io/astral-sh/uv` image in `services/biometric-service/Dockerfile` and the lower bound of `uv_build` in the members' `pyproject.toml`. Dependabot proposes uv only through the hook, whose cooldown works; update the other places in the same pull request. It ignores the uv image, and its `uv_build` pull request can wait for the hook. `setup-uv` runs with `require-checksums` and accepts only uv releases whose checksum it bundles ([`known-checksums.json`](https://github.com/astral-sh/setup-uv/blob/main/src/download/checksum/known-checksums.json)): a newer uv waits for a `setup-uv` release that knows it, and both go into the same pull request.
+- An image update without a cooldown: check on the release page that the version is at least 7 days old, or wait before merging. Dependabot proposes only new patch versions of the Python image; a new minor version follows `requires-python` and is a decision of its own.
 - The hadolint hook runs an image pinned by digest in its `entry`. Dependabot updates only the hook's `rev`: change the image tag and digest to the same release by hand.
 
 ## Commits

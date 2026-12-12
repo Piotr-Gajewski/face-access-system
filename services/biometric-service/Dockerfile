@@ -3,10 +3,10 @@
 #   docker build -f services/biometric-service/Dockerfile -t biometric-service:dev .
 # What may enter the build context: Dockerfile.dockerignore next to this file.
 #
-# Base images are pinned by digest; Dependabot proposes new digests. Keep the uv version in step
-# with ci.yml and the uv-pre-commit hook.
+# Base images are pinned by digest. Dependabot proposes new Python patch versions and digests,
+# but not the uv image: update it by hand with the uv-pre-commit hook and ci.yml (CONTRIBUTING.md).
 
-FROM ghcr.io/astral-sh/uv:0.13.9@sha256:d3b601f0c7b118bc1753febf7c41cc80981df678445e0254284eecf84db79a7d AS uv
+FROM ghcr.io/astral-sh/uv:0.13.12@sha256:9a080616fc96583cc7014041433121eec66b0e00d255a25b4d9ba81397716fbb AS uv
 
 FROM python:3.12.16-slim-trixie@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS builder
 

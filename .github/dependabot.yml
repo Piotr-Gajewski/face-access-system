@@ -1,6 +1,8 @@
 # Version updates for the SHA-pinned GitHub Actions and pre-commit hooks, the Python packages
 # in uv.lock and the base images of Dockerfiles.
 # Each ecosystem gets one grouped pull request a week. How to review it: CONTRIBUTING.md, "Dependency updates".
+# `labels: []` turns off the default labels (dependencies and one per ecosystem): they are not in the
+# label set of scripts/github-setup.sh, and Dependabot pull requests are recognised by their author.
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -15,6 +17,7 @@ updates:
     groups:
       github-actions:
         patterns: ["*"]
+    labels: []
     commit-message:
       prefix: ci
 
@@ -28,6 +31,7 @@ updates:
     groups:
       pre-commit:
         patterns: ["*"]
+    labels: []
     commit-message:
       prefix: chore
 
@@ -43,6 +47,7 @@ updates:
     groups:
       python:
         patterns: ["*"]
+    labels: []
     commit-message:
       prefix: build
 
@@ -52,10 +57,19 @@ updates:
     schedule:
       interval: weekly
       day: monday
+    # Often not applied: the registries give no publication date, and the pull request then says so.
+    # Check the release date by hand before merging (CONTRIBUTING.md, "Dependency updates").
     cooldown:
       default-days: 7
+    ignore:
+      # The image follows requires-python (==3.12.*): a new Python minor version is a decision, not an update.
+      - dependency-name: python
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      # uv is updated through the uv-pre-commit hook, whose cooldown works, and the image follows it.
+      - dependency-name: astral-sh/uv
     groups:
       docker:
         patterns: ["*"]
+    labels: []
     commit-message:
       prefix: build

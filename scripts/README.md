@@ -77,11 +77,11 @@ Changing the board can switch its workflows off without a message. The script re
 
 ### CodeQL
 
-The script turns on CodeQL [default setup](https://docs.github.com/en/code-security/code-scanning/enabling-code-scanning/configuring-default-setup-for-code-scanning) with the query suite in `CODEQL_QUERY_SUITE`. It does not choose the languages: GitHub analyses the CodeQL languages it detects and adds new ones by itself. Sending a fixed list would drop a language that GitHub added, so the script never sends one.
+The script turns on CodeQL [default setup](https://docs.github.com/en/code-security/code-scanning/enabling-code-scanning/configuring-default-setup-for-code-scanning) with the query suite in `CODEQL_QUERY_SUITE`. GitHub analyses the CodeQL languages it detects and is meant to add new ones by itself, but that can fail without notice, and it waits for GitHub's language detection, which can lag behind a merge. So the script adds the languages from `CODEQL_LANGUAGES` that are missing. It sends the languages already analysed together with the missing ones, so a language that GitHub added is never dropped. GitHub refuses a language that its language detection has not found yet (`One or more languages you selected are not present in the repository`, HTTP 422); the script then reports the error, and a later run adds the language.
 
-`CODEQL_LANGUAGES` lists the languages that must be analysed. The check fails when one of them is missing, for example when GitHub could not add a new language and went back to the previous configuration. A language that is analysed but not listed is marked with ●.
+`CODEQL_LANGUAGES` lists the languages that must be analysed. The check fails when one of them is missing; a run without `--check` adds it. A language that is analysed but not listed is marked with ●.
 
-The script changes the setup only when its state or query suite differs from the target, because every change starts a setup run in the background, and GitHub refuses another change while one runs. During that run the API can already report the new state but no languages yet. So after a change, the script marks CodeQL with ● and shows the link to the run instead of checking it; run `--check` again when the run has finished.
+The script changes the setup only when its state or query suite differs from the target or a language is missing, because every change starts a setup run in the background, and GitHub refuses another change while one runs. During that run the API can already report the new state but no languages yet. So after a change, the script marks CodeQL with ● and shows the link to the run instead of checking it; run `--check` again when the run has finished.
 
 ### Pull requests from GitHub Actions
 
