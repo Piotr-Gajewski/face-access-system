@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.2.0](https://github.com/Piotr-Gajewski/face-access-system/compare/v0.1.1...v0.2.0) (2026-12-12)
+
+
+### Features
+
+* **biometric-service:** add the service skeleton as a uv workspace ([#94](https://github.com/Piotr-Gajewski/face-access-system/issues/94)) ([e1d7942](https://github.com/Piotr-Gajewski/face-access-system/commit/e1d7942ce8ed96cc22d5bc3d0f386ce2d563854a))
+
+
+### Bug Fixes
+
+* keep Dependabot on Python 3.12 and one uv release, add CodeQL for Python ([#101](https://github.com/Piotr-Gajewski/face-access-system/issues/101)) ([39f74c4](https://github.com/Piotr-Gajewski/face-access-system/commit/39f74c4b51f3168ed757de773e2a9214f94b3f65))
+
+
+### Documentation
+
+* add a sprint issue template and describe sprints ([#84](https://github.com/Piotr-Gajewski/face-access-system/issues/84)) ([46abe07](https://github.com/Piotr-Gajewski/face-access-system/commit/46abe0734663dcabbf9df1f6b42c698382ad04cd))
+* keep agents from viewing research data ([#93](https://github.com/Piotr-Gajewski/face-access-system/issues/93)) ([610bbfb](https://github.com/Piotr-Gajewski/face-access-system/commit/610bbfb4efc26bfa814aaf5283401e04e4c6cb3d))
+* rewrite the README for readers new to the project ([#89](https://github.com/Piotr-Gajewski/face-access-system/issues/89)) ([b3cca83](https://github.com/Piotr-Gajewski/face-access-system/commit/b3cca839dbb65a6fe082f5141080348eef5d2413))
+* use the research design's metric names in READMEs ([#88](https://github.com/Piotr-Gajewski/face-access-system/issues/88)) ([345e3ff](https://github.com/Piotr-Gajewski/face-access-system/commit/345e3ff7b1330fe89cefb450fa5f654179d26c02))
+
 ## [0.1.1](https://github.com/Piotr-Gajewski/face-access-system/compare/v0.1.0...v0.1.1) (2026-12-09)
 
 
