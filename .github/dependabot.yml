@@ -44,6 +44,9 @@ updates:
       day: monday
     cooldown:
       default-days: 7
+    ignore:
+      # The uv_build bound follows the uv-pre-commit hook, like ci.yml and the Dockerfile (CONTRIBUTING.md).
+      - dependency-name: uv-build
     groups:
       python:
         patterns: ["*"]
