@@ -57,7 +57,7 @@ repos:
 
   - repo: https://github.com/astral-sh/uv-pre-commit
     # Keep in step with the uv version in ci.yml and in services/biometric-service/Dockerfile
-    rev: 0948b7db0bf782a0cf57e1f3ddf12a9a05ef6d40  # frozen: 0.13.12
+    rev: a4082238db3c89d91d857df2399780762c2cdf73  # frozen: 0.13.13
     hooks:
       # Fails when uv.lock does not match the pyproject.toml files; fix it with `uv lock`.
       # The hook's own pattern sees only the root pyproject.toml, not the workspace members'.
@@ -66,7 +66,7 @@ repos:
         files: (^|/)(uv\.lock|pyproject\.toml|uv\.toml)$
 
   - repo: https://github.com/hadolint/hadolint
-    rev: 2eece55955ced00200be9729e9728cb7dacca505  # frozen: v2.15.1
+    rev: 362774a60f0f9bec4aabb7c6c367a7c40630ee00  # frozen: v2.16.1
     hooks:
       # The hook runs ghcr.io/hadolint/hadolint without a tag (latest); this entry pins the image
       # of the same release by digest. Dependabot does not update it: change it with `rev`.
