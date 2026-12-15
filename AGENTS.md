@@ -38,7 +38,7 @@ The directories exist, but most contain only a `README.md` so far. Check what is
 | `web/` | React, TypeScript, Vite: admin panel |
 | `device/` | door reader and simulator |
 | `deploy/` | Docker Compose, later Helm |
-| `experiments/` | experiment definitions and analysis |
+| `experiments/` | experiment definitions, analysis and aggregated results; package `face_experiments` ([README](experiments/README.md)) |
 | `docs/` | system documentation |
 | `scripts/` | repository maintenance, e.g. GitHub configuration ([README](scripts/README.md)) |
 
@@ -46,13 +46,15 @@ Access decisions are made only on the server. The door reader is a thin client a
 
 ## Build and test
 
-Python code is one uv workspace ([`pyproject.toml`](pyproject.toml), one `uv.lock`): `libs/face-analysis` and `services/biometric-service`. Run these from the repository root:
+Python code is one uv workspace ([`pyproject.toml`](pyproject.toml), one `uv.lock`): `libs/face-analysis`, `services/biometric-service` and `experiments`. Run these from the repository root:
 
 - `uv sync --locked --all-packages` installs every member and the dev tools into `.venv`.
 - `uv run pytest --cov` runs the tests of all members; coverage below 80% fails.
 - `uv run mypy` type checks in strict mode (CI only, not a pre-commit hook).
 - ruff is not a dev dependency: `pre-commit run ruff-check --all-files` and `pre-commit run ruff-format --all-files` use the pinned version.
 - `uv add --package <member> <name>` adds a dependency to one member; `uv add --dev <name>` adds a tool for all.
+
+Experiments read `~/data`, need a clean working tree and are never run in CI. Commands: [experiments/lfw-baseline.md](experiments/lfw-baseline.md#running-it).
 
 Commands of the service itself (image, smoke test, OpenAPI contract): [services/biometric-service/AGENTS.md](services/biometric-service/AGENTS.md).
 
