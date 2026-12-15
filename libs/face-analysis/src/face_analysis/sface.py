@@ -38,6 +38,8 @@ def load_sface(model_directory: Path) -> EmbeddingModel:
     options = onnxruntime.SessionOptions()
     options.intra_op_num_threads = 1
     options.inter_op_num_threads = 1
+    # Errors only: the model file causes a harmless warning for each of its weights
+    options.log_severity_level = 3
     session = onnxruntime.InferenceSession(
         load_verified(SFACE, model_directory), options, providers=["CPUExecutionProvider"]
     )
