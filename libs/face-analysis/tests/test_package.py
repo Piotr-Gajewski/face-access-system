@@ -1,6 +1,8 @@
+import os
 import subprocess
 import sys
 from importlib.metadata import version
+from pathlib import Path
 
 import face_analysis
 
@@ -24,3 +26,18 @@ def test_import_loads_no_web_framework() -> None:
     )
 
     assert result.stdout.strip() == ""
+
+
+def test_onnx_runtime_sends_no_telemetry(tmp_path: Path) -> None:
+    # With telemetry on, ONNX Runtime stores a device identifier in the home directory when it is
+    # loaded. It also stays off when it sees a CI system, which would hide a missing switch, so the
+    # fresh interpreter gets an environment with nothing but the home directory.
+    subprocess.run(
+        [sys.executable, "-c", "import face_analysis.sface"],
+        env={"HOME": str(tmp_path)},
+        check=True,
+        timeout=60,
+    )
+
+    assert os.environ["ORT_DISABLE_TELEMETRY"] == "1"
+    assert list(tmp_path.iterdir()) == []
