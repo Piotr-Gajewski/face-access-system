@@ -1,8 +1,9 @@
 # Version updates for the SHA-pinned GitHub Actions and pre-commit hooks, the Python packages
 # in uv.lock and the base images of Dockerfiles.
 # Each ecosystem gets one grouped pull request a week. How to review it: CONTRIBUTING.md, "Dependency updates".
-# `labels: []` turns off the default labels (dependencies and one per ecosystem): they are not in the
-# label set of scripts/github-setup.sh, and Dependabot pull requests are recognised by their author.
+# Every ecosystem sets the repository's own labels. Without them Dependabot adds and creates its default
+# labels (dependencies and one per ecosystem), which are not in the label set of scripts/github-setup.sh.
+# `labels: []` does not turn them off: https://github.com/dependabot/dependabot-core/issues/11783
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -17,7 +18,7 @@ updates:
     groups:
       github-actions:
         patterns: ["*"]
-    labels: []
+    labels: ["type: chore", "area: infra"]
     commit-message:
       prefix: ci
 
@@ -29,9 +30,14 @@ updates:
     cooldown:
       default-days: 7
     groups:
+      # The uv hook gets its own pull request: it can wait for a setup-uv release that knows the new uv
+      # (CONTRIBUTING.md, "Dependency updates") while the other hooks come as usual. A dependency goes into
+      # the first group it matches.
+      uv:
+        patterns: ["*/astral-sh/uv-pre-commit"]
       pre-commit:
         patterns: ["*"]
-    labels: []
+    labels: ["type: chore", "area: infra"]
     commit-message:
       prefix: chore
 
@@ -50,7 +56,7 @@ updates:
     groups:
       python:
         patterns: ["*"]
-    labels: []
+    labels: ["type: chore", "area: infra"]
     commit-message:
       prefix: build
 
@@ -73,6 +79,6 @@ updates:
     groups:
       docker:
         patterns: ["*"]
-    labels: []
+    labels: ["type: chore", "area: infra"]
     commit-message:
       prefix: build
