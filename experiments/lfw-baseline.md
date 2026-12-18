@@ -81,7 +81,7 @@ uv run python -m face_experiments.lfw_baseline development  # choose the distanc
 uv run python -m face_experiments.lfw_baseline ten-folds    # the result
 ```
 
-Each run writes a JSON file to [`results/`](results/) with the commit, the checksums of the models and the data, the library versions, the processor and the seed. The commit is on the branch of the pull request, not on `main`, because of the squash merge; the tree hashes in `sources` identify the same code on `main` (`git rev-parse HEAD:libs/face-analysis`). Templates are never written to disk, and the list of images without a detected face stays in `~/data`, because file names in LFW are names of people.
+Each run writes a JSON file to [`results/`](results/) with the commit, the checksums of the models and the data, the library versions, the processor and the seed. The commit is on the branch of the pull request, not on `main`, because of the squash merge; the tree hashes in `sources` identify the same code on `main` (`git rev-parse HEAD:libs/face-analysis/src`); they cover code only, so a change to documentation does not change them. Templates are never written to disk, and the list of images without a detected face stays in `~/data`, because file names in LFW are names of people.
 
 ## Deviations
 

@@ -8,7 +8,7 @@ from face_experiments import provenance
 
 @pytest.fixture
 def repository(tmp_path: Path) -> Path:
-    for name in ("libs/face-analysis/a.py", "experiments/src/b.py", "uv.lock"):
+    for name in ("libs/face-analysis/src/a.py", "experiments/src/b.py", "uv.lock"):
         path = tmp_path / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(name)
@@ -39,6 +39,26 @@ def test_code_is_described_by_the_commit_and_its_sources(repository: Path) -> No
 
     assert before["commit"] != after["commit"]
     assert before["sources"] == after["sources"]
+
+
+def test_documentation_next_to_the_code_does_not_change_its_sources(repository: Path) -> None:
+    before = provenance.describe_code(repository)
+    (repository / "libs" / "face-analysis" / "README.md").write_text("new")
+    commit(repository)
+
+    assert provenance.describe_code(repository)["sources"] == before["sources"]
+
+
+def test_a_change_to_the_code_changes_its_sources(repository: Path) -> None:
+    before = provenance.describe_code(repository)
+    (repository / "libs" / "face-analysis" / "src" / "a.py").write_text("changed")
+    commit(repository)
+
+    after = provenance.describe_code(repository)["sources"]
+    assert isinstance(after, dict)
+    assert isinstance(before["sources"], dict)
+    assert after["libs/face-analysis/src"] != before["sources"]["libs/face-analysis/src"]
+    assert after["experiments/src"] == before["sources"]["experiments/src"]
 
 
 def test_run_needs_a_clean_working_tree(repository: Path) -> None:

@@ -5,8 +5,9 @@ import subprocess
 from importlib.metadata import version
 from pathlib import Path
 
-# The tree hashes stay the same after a squash merge, when the commit itself is not on main
-_SOURCES = ("libs/face-analysis", "experiments/src", "uv.lock")
+# The tree hashes stay the same after a squash merge, when the commit itself is not on main.
+# Code only: a change to documentation next to it must not make the same code look different.
+_SOURCES = ("libs/face-analysis/src", "experiments/src", "uv.lock")
 _RESULTS = "experiments/results"
 _LIBRARIES = ("numpy", "onnxruntime", "opencv-python-headless")
 
