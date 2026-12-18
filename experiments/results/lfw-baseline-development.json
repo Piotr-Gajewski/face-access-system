@@ -2,10 +2,10 @@
   "experiment": "lfw-baseline",
   "view": "development",
   "code": {
-    "commit": "64bc71785886bb10fc17661d7a8ecbbae4330aa7",
+    "commit": "f507c74ecaa4707b98d94ed1e1e489ddee0d4f1f",
     "sources": {
-      "libs/face-analysis": "7b8d1c707eda7fc52f18995dd96034a12d8d5e12",
-      "experiments/src": "1a1b1b0045d1d3286661554b01e9334136d3ecd3",
+      "libs/face-analysis/src": "cbaa2776ea78c237ad078516b3fa1ff08735e539",
+      "experiments/src": "0497a92eed78f082d7a7571d763c0fe588a15176",
       "uv.lock": "77ff6c80a5e52c4cbe3b063a44596b4d07fac76f"
     }
   },
