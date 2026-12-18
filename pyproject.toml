@@ -2,7 +2,7 @@
 # The root is not a package. One uv.lock pins the same versions for every member, so experiments
 # measure the code and libraries the system runs. Commands: AGENTS.md, "Build and test".
 [tool.uv.workspace]
-members = ["libs/face-analysis", "services/biometric-service"]
+members = ["experiments", "libs/face-analysis", "services/biometric-service"]
 
 [tool.uv]
 # A release is used a week after upload at the earliest, like the Dependabot cooldown, so a
@@ -32,7 +32,7 @@ extend-select = [
 
 [tool.ruff.lint.isort]
 # The members' src directories are not on ruff's search path
-known-first-party = ["face_analysis", "biometric_service"]
+known-first-party = ["face_analysis", "biometric_service", "face_experiments"]
 
 [tool.ruff.lint.per-file-ignores]
 # assert is how pytest checks; subprocess runs only the test's own interpreter
@@ -49,14 +49,21 @@ known-first-party = ["face_analysis", "biometric_service"]
 python_version = "3.12"
 strict = true
 files = [
+    "experiments/src",
+    "experiments/tests",
     "libs/face-analysis/src",
     "libs/face-analysis/tests",
     "services/biometric-service/src",
     "services/biometric-service/tests",
 ]
 
+[[tool.mypy.overrides]]
+# onnxruntime has no type information
+module = "onnxruntime"
+ignore_missing_imports = true
+
 [tool.pytest.ini_options]
-testpaths = ["libs/face-analysis/tests", "services/biometric-service/tests"]
+testpaths = ["experiments/tests", "libs/face-analysis/tests", "services/biometric-service/tests"]
 # importlib: test files of different members may share a name
 addopts = ["--import-mode=importlib", "--strict-markers", "--strict-config"]
 xfail_strict = true
@@ -64,7 +71,7 @@ xfail_strict = true
 filterwarnings = ["error"]
 
 [tool.coverage.run]
-source_pkgs = ["face_analysis", "biometric_service"]
+source_pkgs = ["face_analysis", "biometric_service", "face_experiments"]
 branch = true
 # Paths relative to the repository root, as SonarQube Cloud expects them
 relative_files = true
@@ -78,6 +85,7 @@ exclude_also = ['if __name__ == "__main__":']
 [dependency-groups]
 dev = [
     "httpx2>=2.18.1",
+    "hypothesis>=6.170.33",
     "mypy>=2.4.1",
     "pytest>=9.2.0",
     "pytest-cov>=7.1.0",

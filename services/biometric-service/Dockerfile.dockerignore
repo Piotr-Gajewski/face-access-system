@@ -4,6 +4,7 @@
 *
 !pyproject.toml
 !uv.lock
+!experiments/pyproject.toml
 !libs/face-analysis/pyproject.toml
 !libs/face-analysis/src/
 !services/biometric-service/pyproject.toml

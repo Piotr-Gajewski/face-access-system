@@ -98,7 +98,7 @@ jobs:
         run: bash scripts/tests/format-ai-review.test.sh
 
   biometric-service:
-    # The Python uv workspace: libs/face-analysis and services/biometric-service.
+    # The Python uv workspace: experiments, libs/face-analysis and services/biometric-service.
     # ruff and the uv.lock check run in the pre-commit job; mypy runs only here, because it is slow.
     # No path filter: the coverage report must reach every SonarQube Cloud analysis, and files
     # outside the service (pyproject.toml, uv.lock, .python-version) change it too.

@@ -27,11 +27,14 @@ WORKDIR /app
 RUN --mount=type=cache,target=/root/.cache/uv \
     --mount=type=bind,source=uv.lock,target=uv.lock \
     --mount=type=bind,source=pyproject.toml,target=pyproject.toml \
+    --mount=type=bind,source=experiments/pyproject.toml,target=experiments/pyproject.toml \
     --mount=type=bind,source=libs/face-analysis/pyproject.toml,target=libs/face-analysis/pyproject.toml \
     --mount=type=bind,source=services/biometric-service/pyproject.toml,target=services/biometric-service/pyproject.toml \
     uv sync --frozen --no-build --no-install-workspace --no-editable --package biometric-service
 
 COPY pyproject.toml uv.lock ./
+# Only its pyproject.toml: uv needs every workspace member to check the lock; it is not installed
+COPY experiments/pyproject.toml experiments/
 COPY libs/face-analysis libs/face-analysis
 COPY services/biometric-service services/biometric-service
 
@@ -52,7 +55,8 @@ COPY --from=builder /app/.venv /app/.venv
 
 ENV PATH="/app/.venv/bin:${PATH}" \
     PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1
+    PYTHONUNBUFFERED=1 \
+    ORT_DISABLE_TELEMETRY=1
 
 USER 10001:10001
 EXPOSE 8000

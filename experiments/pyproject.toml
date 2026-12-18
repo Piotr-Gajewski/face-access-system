@@ -1,0 +1,19 @@
+[project]
+name = "face-experiments"
+# Not published. Releases of the repository are versioned by release-please, not this field.
+version = "0.1.0"
+description = "Experiments of the study: datasets, metrics and evaluation runs over face-analysis."
+requires-python = "==3.12.*"
+license = "Apache-2.0"
+dependencies = [
+    "face-analysis",
+    "numpy>=2.5.5",
+    "opencv-python-headless>=4.14,<5",
+]
+
+[tool.uv.sources]
+face-analysis = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.13.12,<0.14.0"]
+build-backend = "uv_build"
