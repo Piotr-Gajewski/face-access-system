@@ -54,7 +54,7 @@ Python code is one uv workspace ([`pyproject.toml`](pyproject.toml), one `uv.loc
 - ruff is not a dev dependency: `pre-commit run ruff-check --all-files` and `pre-commit run ruff-format --all-files` use the pinned version.
 - `uv add --package <member> <name>` adds a dependency to one member; `uv add --dev <name>` adds a tool for all.
 
-Experiments read `~/data`, need a clean working tree and are never run in CI. Commands: [experiments/lfw-baseline.md](experiments/lfw-baseline.md#running-it).
+Experiments read `~/data`, need a clean working tree and are never run in CI. Commands and rules: [experiments/AGENTS.md](experiments/AGENTS.md).
 
 Commands of the service itself (image, smoke test, OpenAPI contract): [services/biometric-service/AGENTS.md](services/biometric-service/AGENTS.md).
 
