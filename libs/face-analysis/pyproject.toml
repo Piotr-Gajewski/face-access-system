@@ -7,7 +7,11 @@ requires-python = "==3.12.*"
 license = "Apache-2.0"
 # Never add a web framework here: the HTTP layer lives in services/biometric-service,
 # so experiments import this package without a server (README.md).
-dependencies = []
+dependencies = [
+    "numpy>=2.5.5",
+    "onnxruntime>=1.32.0",
+    "opencv-python-headless>=4.14,<5",
+]
 
 [build-system]
 requires = ["uv_build>=0.13.12,<0.14.0"]
