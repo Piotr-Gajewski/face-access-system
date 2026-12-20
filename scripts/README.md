@@ -14,6 +14,17 @@ The title is read from the `PR_TITLE` environment variable only. It is text from
 
 The allowed types are in `TYPES` at the top of the script. The tests fail if the pull request template, the table in `CONTRIBUTING.md` or `changelog-sections` in `release-please-config.json` list different ones.
 
+## lock-changes.sh
+
+Lists the packages that changed between two versions of `uv.lock`: added, removed and changed, with versions and sources. The [AI review](../CONTRIBUTING.md#ai-review) gives the reviewer this list instead of the long, generated diff of the lock file, so its turns go to the code.
+
+```sh
+bash scripts/lock-changes.sh <base uv.lock> <head uv.lock>   # an empty file as the base: every package is added
+bash scripts/tests/lock-changes.test.sh                      # tests; also run by the `script tests` CI job
+```
+
+The lock file is part of the pull request, so its text only goes into the output, with control characters replaced. Exit codes: 0 listed, 1 a file cannot be read, 2 wrong arguments.
+
 ## github-setup.sh
 
 Describes the GitHub configuration of this repository as code: repository settings, GitHub Actions permissions, CodeQL code scanning, required Actions secrets (names only), the `main` ruleset with its required CI checks and code scanning results, labels, milestones and the [project board](https://github.com/users/Piotr-Gajewski/projects/2). The target state is at the top of the script; change it there, in a pull request, not in the GitHub interface.

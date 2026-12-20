@@ -97,6 +97,9 @@ jobs:
       - name: Test the AI review formatter
         run: bash scripts/tests/format-ai-review.test.sh
 
+      - name: Test the package list of the AI review
+        run: bash scripts/tests/lock-changes.test.sh
+
   biometric-service:
     # The Python uv workspace: libs/face-analysis and services/biometric-service.
     # ruff and the uv.lock check run in the pre-commit job; mypy runs only here, because it is slow.
