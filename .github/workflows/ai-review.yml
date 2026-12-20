@@ -59,15 +59,23 @@ jobs:
       review: ${{ steps.claude.outputs.structured_output }}
       model: ${{ steps.model.outputs.name }}
     steps:
-      # The default model, or the stronger one when the owner asked for it with its label.
+      # The default model, or the stronger one when the owner asked for it with its label: the label
+      # that started this run, or one the pull request still has. The second case matters when the
+      # label is added to a draft that is then marked ready: the ready review cancels the labelled
+      # one and must not fall back to the default model.
       - name: Pick the model
         id: model
         env:
           LABEL: ${{ github.event.action == 'labeled' && github.event.label.name || '' }}
+          HAS_OPUS_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'ai-review-opus') }}
           DEFAULT_MODEL: ${{ env.AI_REVIEW_MODEL }}
           OPUS_MODEL: ${{ env.AI_REVIEW_MODEL_OPUS }}
         run: |
-          if [[ "$LABEL" == "ai-review-opus" ]]; then model="$OPUS_MODEL"; else model="$DEFAULT_MODEL"; fi
+          if [[ "$LABEL" == "ai-review-opus" || "$HAS_OPUS_LABEL" == "true" ]]; then
+            model="$OPUS_MODEL"
+          else
+            model="$DEFAULT_MODEL"
+          fi
           echo "name=$model" >> "$GITHUB_OUTPUT"
           echo "Model: $model"
 
