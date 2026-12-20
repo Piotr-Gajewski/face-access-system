@@ -10,12 +10,12 @@
 
 ## Status
 
-Early development. The engineering foundation is in place; application code starts in the current sprint.
+Early development. The engineering foundation is in place, and the first measured result is in: classical (K) and neural (S) face recognition evaluated on LFW.
 
 | Part | Status |
 |---|---|
 | Engineering foundation: CI/CD, security checks, release automation, sprint process ([below](#engineering-practices-in-place)) | Working since [v0.1.0](https://github.com/Piotr-Gajewski/face-access-system/releases/tag/v0.1.0) |
-| biometric-service skeleton and the first baseline: classical (K) and neural (S) recognition on LFW | In progress |
+| biometric-service skeleton and the first baseline: classical (K) and neural (S) recognition on LFW | Working ([results](experiments/lfw-baseline.md#results)) |
 | access-service: Java, Spring Boot, Keycloak login, PostgreSQL with pgvector | Planned |
 | Web admin panel with a live view of access attempts | Planned |
 | Door reader (Raspberry Pi) and its simulator | Planned |
@@ -95,7 +95,7 @@ The door reader is a thin client and is not trusted: it only sends camera frames
 - **biometric-service** – Python 3.12, FastAPI, ONNX Runtime: face detection and recognition (classical LBP and neural SFace), passive liveness detection, active challenge.
 - **web panel** – React, TypeScript, Vite: users, face enrolment, live view of access attempts.
 - **data** – PostgreSQL with pgvector for face templates, Redis for session state, S3-compatible object storage (Garage) for recordings and model artefacts.
-- **research** – MLflow tracks every experiment run and model version, so each number in the thesis can be reproduced.
+- **research** – every experiment writes a result file with the commit, the checksums of the data and the models, and the library versions, so each number in the thesis can be reproduced. MLflow takes over the tracking when the study compares trained model versions.
 
 ## Planned study
 
@@ -106,7 +106,7 @@ The study compares recognition variants (classical **K** vs neural **S**) combin
 - **APCER / BPCER** (ISO/IEC 30107-3) for the attack detection layers, and **IAPAR** for attacks with an enrolled person's face that end in granted access
 - the latency cost of each layer
 
-No results yet. Every number will come from an experiment that can be repeated.
+**First result** – LFW, 6000 pairs in ten folds, counting the pairs where both faces were found; 95% confidence intervals in brackets. The neural recogniser S has an equal error rate of 1.19% [0.77, 1.56] and the classical K 34.67% [33.00, 36.54]. When at most 1% of impostors are accepted, S rejects 1.22% [0.71, 1.71] of genuine pairs and K 83.92% [81.04, 88.36]. Protocol, all numbers and limitations: [experiments/lfw-baseline.md](experiments/lfw-baseline.md). Every number comes from an experiment that can be repeated.
 
 ## Repository layout
 

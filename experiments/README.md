@@ -13,4 +13,4 @@ Only definitions, analysis code and aggregated results belong here. Datasets, re
 |---|---|---|
 | [LFW baseline](lfw-baseline.md) | How well do K and S tell people apart without attacks? | EER 34.7% for K, 1.2% for S |
 
-The package `face_experiments` (`src/`) is a member of the uv workspace and imports [`face-analysis`](../libs/face-analysis/README.md), so it measures the code that the system runs. Commands: [AGENTS.md](../AGENTS.md#build-and-test). Tests use synthetic data only; CI never downloads a dataset.
+The package `face_experiments` (`src/`) is a member of the uv workspace and imports [`face-analysis`](../libs/face-analysis/README.md), so it measures the code that the system runs. Commands: [AGENTS.md](AGENTS.md). Tests use synthetic data only; CI never downloads a dataset.
