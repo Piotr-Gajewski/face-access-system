@@ -3,7 +3,8 @@
 # A reviewer separate from the agent that wrote the change: a fresh Claude Code session with its own
 # instructions (.github/ai-review/instructions.md). It runs when a pull request becomes ready for
 # review and again when the owner adds the `ai-review` label, never on every push, to limit usage.
-# It is not a required check and not in `needs` of `ci`.
+# The `ai-review-opus` label asks for a review by the stronger model, for large or complex pull
+# requests (#114). It is not a required check and not in `needs` of `ci`.
 #
 # Two jobs, so the model never holds a token that can write:
 # - `review` runs Claude with a read-only token and only the Read, Grep and Glob tools. Its answer is
@@ -21,8 +22,11 @@ on:
 permissions: {}
 
 env:
-  # The reviewer's model. Change it here; the comment names it.
+  # The reviewer's models; the comment names the one that reviewed. The stronger one runs only on
+  # the `ai-review-opus` label: in the test of #114 it read the whole change where the default one
+  # stopped early, at about five times the usage.
   AI_REVIEW_MODEL: claude-sonnet-5-5
+  AI_REVIEW_MODEL_OPUS: claude-opus-5-5
   # Most replies of the model in one review, and so the cap on its usage (#114). The prompt tells the
   # model, so it keeps turns for the answer; at the limit the session ends without a review.
   AI_REVIEW_MAX_TURNS: "30"
@@ -38,7 +42,8 @@ jobs:
       github.event.pull_request.user.login == github.repository_owner &&
       ((github.event.action == 'opened' && !github.event.pull_request.draft) ||
        github.event.action == 'ready_for_review' ||
-       (github.event.action == 'labeled' && github.event.label.name == 'ai-review'))
+       (github.event.action == 'labeled' &&
+        (github.event.label.name == 'ai-review' || github.event.label.name == 'ai-review-opus')))
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     # A new request for the same pull request cancels the review that is still running. At job level,
@@ -52,7 +57,20 @@ jobs:
       issues: read
     outputs:
       review: ${{ steps.claude.outputs.structured_output }}
+      model: ${{ steps.model.outputs.name }}
     steps:
+      # The default model, or the stronger one when the owner asked for it with its label.
+      - name: Pick the model
+        id: model
+        env:
+          LABEL: ${{ github.event.action == 'labeled' && github.event.label.name || '' }}
+          DEFAULT_MODEL: ${{ env.AI_REVIEW_MODEL }}
+          OPUS_MODEL: ${{ env.AI_REVIEW_MODEL_OPUS }}
+        run: |
+          if [[ "$LABEL" == "ai-review-opus" ]]; then model="$OPUS_MODEL"; else model="$DEFAULT_MODEL"; fi
+          echo "name=$model" >> "$GITHUB_OUTPUT"
+          echo "Model: $model"
+
       # Until the owner creates the secret, the job passes without reviewing.
       - name: Check the token
         id: token
@@ -146,7 +164,7 @@ jobs:
             You have at most ${{ env.AI_REVIEW_MAX_TURNS }} turns. Read the whole change; keep only the last three turns for the answer.
             Answer only with the JSON review.
           claude_args: >-
-            --model ${{ env.AI_REVIEW_MODEL }}
+            --model ${{ steps.model.outputs.name }}
             --max-turns ${{ env.AI_REVIEW_MAX_TURNS }}
             --permission-mode default
             --allowedTools Read,Grep,Glob
@@ -205,7 +223,7 @@ jobs:
           REPO: ${{ github.repository }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          MODEL: ${{ env.AI_REVIEW_MODEL }}
+          MODEL: ${{ needs.review.outputs.model }}
         run: bash scripts/format-ai-review.sh > "$RUNNER_TEMP/review.md"
 
       - name: Post the comment
@@ -220,15 +238,17 @@ jobs:
     needs: review
     if: >-
       always() &&
-      github.event.action == 'labeled' && github.event.label.name == 'ai-review' &&
+      github.event.action == 'labeled' &&
+      (github.event.label.name == 'ai-review' || github.event.label.name == 'ai-review-opus') &&
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       pull-requests: write
     steps:
-      - name: Remove the ai-review label
+      - name: Remove the review label
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: gh api --method DELETE "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/labels/ai-review" --silent
+          LABEL: ${{ github.event.label.name }}
+        run: gh api --method DELETE "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/labels/$LABEL" --silent

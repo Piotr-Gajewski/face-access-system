@@ -100,7 +100,7 @@ release-please opens the release pull request with the workflow token (`GITHUB_T
 
 So any workflow that is given `pull-requests: write` could also approve a pull request. In this repository that unlocks nothing: the ruleset requires no approvals, `ci` and `pr-title` must still pass, and only the owner merges. Only these jobs ask for `pull-requests: write`, and none of them runs a model: the release-please job and the `comment` and `remove label` jobs of the AI review, which only post a comment and remove a label ([CONTRIBUTING.md](../CONTRIBUTING.md#ai-review)). Every other job starts from `permissions: {}`. If the ruleset ever requires approvals, turn this setting off and give release-please a GitHub App token instead, so that no workflow, and the AI review least of all, can count as an approval.
 
-The `ai-review` label requests another AI review of a pull request; the workflow removes it after the review ([CONTRIBUTING.md](../CONTRIBUTING.md#ai-review)).
+The `ai-review` label requests another AI review of a pull request, and `ai-review-opus` a review by the stronger model; the workflow removes either after the review ([CONTRIBUTING.md](../CONTRIBUTING.md#ai-review)).
 
 The labels `autorelease: pending` and `autorelease: tagged` are in `LABELS` because release-please uses them to find its pull requests; without them, the check would report them as extra labels.
 
