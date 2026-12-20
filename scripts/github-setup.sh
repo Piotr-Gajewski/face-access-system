@@ -42,8 +42,9 @@ LABELS=(
   "blocked|E99695|Waiting for something outside the ticket"
   # A sprint issue is not a ticket, so it has this label instead of an area: and a type: label.
   "sprint|0052CC|Sprint goal, plan, review and retrospective (not a ticket)"
-  # Added to a pull request by the owner to request another AI review; the workflow removes it.
+  # Added to a pull request by the owner to request another AI review; the workflow removes them.
   "ai-review|7057FF|Request another AI review (.github/workflows/ai-review.yml)"
+  "ai-review-opus|4C1D95|Request an AI review by the stronger model, for large or complex changes"
   # release-please creates and uses these names; listed so they keep a colour and a description
   "autorelease: pending|FEF2C0|Release pull request not merged yet (release-please)"
   "autorelease: tagged|0E8A16|Release pull request merged and tagged (release-please)"

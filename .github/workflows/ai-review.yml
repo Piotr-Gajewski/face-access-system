@@ -3,7 +3,8 @@
 # A reviewer separate from the agent that wrote the change: a fresh Claude Code session with its own
 # instructions (.github/ai-review/instructions.md). It runs when a pull request becomes ready for
 # review and again when the owner adds the `ai-review` label, never on every push, to limit usage.
-# It is not a required check and not in `needs` of `ci`.
+# The `ai-review-opus` label asks for a review by the stronger model, for large or complex pull
+# requests (#114). It is not a required check and not in `needs` of `ci`.
 #
 # Two jobs, so the model never holds a token that can write:
 # - `review` runs Claude with a read-only token and only the Read, Grep and Glob tools. Its answer is
@@ -21,10 +22,13 @@ on:
 permissions: {}
 
 env:
-  # The reviewer's model. Change it here; the comment names it.
+  # The reviewer's models; the comment names the one that reviewed. The stronger one runs only on
+  # the `ai-review-opus` label: in the test of #114 it read the whole change where the default one
+  # stopped early, at about five times the usage.
   AI_REVIEW_MODEL: claude-sonnet-5-5
-  # Most replies of the model in one review. The prompt tells the model, so it keeps turns for the
-  # answer; at the limit the session ends without a review.
+  AI_REVIEW_MODEL_OPUS: claude-opus-5-5
+  # Most replies of the model in one review, and so the cap on its usage (#114). The prompt tells the
+  # model, so it keeps turns for the answer; at the limit the session ends without a review.
   AI_REVIEW_MAX_TURNS: "30"
 
 jobs:
@@ -38,7 +42,8 @@ jobs:
       github.event.pull_request.user.login == github.repository_owner &&
       ((github.event.action == 'opened' && !github.event.pull_request.draft) ||
        github.event.action == 'ready_for_review' ||
-       (github.event.action == 'labeled' && github.event.label.name == 'ai-review'))
+       (github.event.action == 'labeled' &&
+        (github.event.label.name == 'ai-review' || github.event.label.name == 'ai-review-opus')))
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     # A new request for the same pull request cancels the review that is still running. At job level,
@@ -52,7 +57,28 @@ jobs:
       issues: read
     outputs:
       review: ${{ steps.claude.outputs.structured_output }}
+      model: ${{ steps.model.outputs.name }}
     steps:
+      # The default model, or the stronger one when the owner asked for it with its label: the label
+      # that started this run, or one the pull request still has. The second case matters when the
+      # label is added to a draft that is then marked ready: the ready review cancels the labelled
+      # one and must not fall back to the default model.
+      - name: Pick the model
+        id: model
+        env:
+          LABEL: ${{ github.event.action == 'labeled' && github.event.label.name || '' }}
+          HAS_OPUS_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'ai-review-opus') }}
+          DEFAULT_MODEL: ${{ env.AI_REVIEW_MODEL }}
+          OPUS_MODEL: ${{ env.AI_REVIEW_MODEL_OPUS }}
+        run: |
+          if [[ "$LABEL" == "ai-review-opus" || "$HAS_OPUS_LABEL" == "true" ]]; then
+            model="$OPUS_MODEL"
+          else
+            model="$DEFAULT_MODEL"
+          fi
+          echo "name=$model" >> "$GITHUB_OUTPUT"
+          echo "Model: $model"
+
       # Until the owner creates the secret, the job passes without reviewing.
       - name: Check the token
         id: token
@@ -88,8 +114,11 @@ jobs:
           mkdir -p "$CONTEXT_DIR/issues"
           gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" \
             --json number,title,body,baseRefOid,headRefOid > "$CONTEXT_DIR/pr.json"
-          git diff --no-color "$BASE_SHA...$HEAD_SHA" > "$CONTEXT_DIR/pr.diff"
-          git diff --name-only "$BASE_SHA...$HEAD_SHA" > "$CONTEXT_DIR/changed-files.txt"
+          # The diff without uv.lock: it is long and generated, so the reviewer gets the list of
+          # changed packages instead and keeps its turns for the code.
+          git diff --no-color "$BASE_SHA...$HEAD_SHA" -- . ':(exclude)uv.lock' > "$CONTEXT_DIR/pr.diff"
+          # Added and deleted lines per path, so the reviewer can plan its reading.
+          git diff --numstat "$BASE_SHA...$HEAD_SHA" > "$CONTEXT_DIR/changed-files.txt"
           # Issues linked with Closes, Fixes, Resolves or Refs #N; at most five.
           jq -r '.body // ""' "$CONTEXT_DIR/pr.json" \
             | grep -oiE '\b(close[sd]?|fix(e[sd])?|resolve[sd]?|refs?)[[:space:]]+#[0-9]+' \
@@ -99,6 +128,24 @@ jobs:
                   > "$CONTEXT_DIR/issues/$issue.json" || echo "::warning::Could not read issue #$issue"
               done
           ls -l "$CONTEXT_DIR" "$CONTEXT_DIR/issues"
+
+      # A step of its own, because it runs a script from the pull request: it gets no token.
+      - name: List the changed packages
+        if: steps.token.outputs.present == 'true'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          CONTEXT_DIR: ${{ runner.temp }}/ai-review
+        run: |
+          # The same base as the three-dot diff above. A side without uv.lock is an empty file.
+          merge_base=$(git merge-base "$BASE_SHA" "$HEAD_SHA")
+          git show "$merge_base:uv.lock" > "$RUNNER_TEMP/base-uv.lock" 2>/dev/null \
+            || : > "$RUNNER_TEMP/base-uv.lock"
+          git show "$HEAD_SHA:uv.lock" > "$RUNNER_TEMP/head-uv.lock" 2>/dev/null \
+            || : > "$RUNNER_TEMP/head-uv.lock"
+          bash scripts/lock-changes.sh "$RUNNER_TEMP/base-uv.lock" "$RUNNER_TEMP/head-uv.lock" \
+            > "$CONTEXT_DIR/lock-changes.txt"
+          head -n 1 "$CONTEXT_DIR/lock-changes.txt"
 
       # claude_args is split like a shell command line, so the schema must contain no apostrophes.
       - name: Load the output schema
@@ -122,10 +169,10 @@ jobs:
             Review pull request #${{ github.event.pull_request.number }} of ${{ github.repository }}.
             Follow the reviewer instructions in your system prompt.
             The context files are in ${{ runner.temp }}/ai-review.
-            You have at most ${{ env.AI_REVIEW_MAX_TURNS }} turns; keep the last three for the answer.
+            You have at most ${{ env.AI_REVIEW_MAX_TURNS }} turns. Read the whole change; keep only the last three turns for the answer.
             Answer only with the JSON review.
           claude_args: >-
-            --model ${{ env.AI_REVIEW_MODEL }}
+            --model ${{ steps.model.outputs.name }}
             --max-turns ${{ env.AI_REVIEW_MAX_TURNS }}
             --permission-mode default
             --allowedTools Read,Grep,Glob
@@ -184,7 +231,7 @@ jobs:
           REPO: ${{ github.repository }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          MODEL: ${{ env.AI_REVIEW_MODEL }}
+          MODEL: ${{ needs.review.outputs.model }}
         run: bash scripts/format-ai-review.sh > "$RUNNER_TEMP/review.md"
 
       - name: Post the comment
@@ -199,15 +246,17 @@ jobs:
     needs: review
     if: >-
       always() &&
-      github.event.action == 'labeled' && github.event.label.name == 'ai-review' &&
+      github.event.action == 'labeled' &&
+      (github.event.label.name == 'ai-review' || github.event.label.name == 'ai-review-opus') &&
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       pull-requests: write
     steps:
-      - name: Remove the ai-review label
+      - name: Remove the review label
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: gh api --method DELETE "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/labels/ai-review" --silent
+          LABEL: ${{ github.event.label.name }}
+        run: gh api --method DELETE "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/labels/$LABEL" --silent

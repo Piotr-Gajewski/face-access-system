@@ -14,6 +14,17 @@ The title is read from the `PR_TITLE` environment variable only. It is text from
 
 The allowed types are in `TYPES` at the top of the script. The tests fail if the pull request template, the table in `CONTRIBUTING.md` or `changelog-sections` in `release-please-config.json` list different ones.
 
+## lock-changes.sh
+
+Lists the packages that changed between two versions of `uv.lock`: added, removed and changed, with versions and sources. The [AI review](../CONTRIBUTING.md#ai-review) gives the reviewer this list instead of the long, generated diff of the lock file, so its turns go to the code.
+
+```sh
+bash scripts/lock-changes.sh <base uv.lock> <head uv.lock>   # an empty file as the base: every package is added
+bash scripts/tests/lock-changes.test.sh                      # tests; also run by the `script tests` CI job
+```
+
+The lock file is part of the pull request, so its text only goes into the output, with control characters replaced. Exit codes: 0 listed, 1 a file cannot be read, 2 wrong arguments.
+
 ## github-setup.sh
 
 Describes the GitHub configuration of this repository as code: repository settings, GitHub Actions permissions, CodeQL code scanning, required Actions secrets (names only), the `main` ruleset with its required CI checks and code scanning results, labels, milestones and the [project board](https://github.com/users/Piotr-Gajewski/projects/2). The target state is at the top of the script; change it there, in a pull request, not in the GitHub interface.
@@ -89,7 +100,7 @@ release-please opens the release pull request with the workflow token (`GITHUB_T
 
 So any workflow that is given `pull-requests: write` could also approve a pull request. In this repository that unlocks nothing: the ruleset requires no approvals, `ci` and `pr-title` must still pass, and only the owner merges. Only these jobs ask for `pull-requests: write`, and none of them runs a model: the release-please job and the `comment` and `remove label` jobs of the AI review, which only post a comment and remove a label ([CONTRIBUTING.md](../CONTRIBUTING.md#ai-review)). Every other job starts from `permissions: {}`. If the ruleset ever requires approvals, turn this setting off and give release-please a GitHub App token instead, so that no workflow, and the AI review least of all, can count as an approval.
 
-The `ai-review` label requests another AI review of a pull request; the workflow removes it after the review ([CONTRIBUTING.md](../CONTRIBUTING.md#ai-review)).
+The `ai-review` label requests another AI review of a pull request, and `ai-review-opus` a review by the stronger model; the workflow removes either after the review ([CONTRIBUTING.md](../CONTRIBUTING.md#ai-review)).
 
 The labels `autorelease: pending` and `autorelease: tagged` are in `LABELS` because release-please uses them to find its pull requests; without them, the check would report them as extra labels.
 
