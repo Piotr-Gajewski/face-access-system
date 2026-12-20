@@ -1,5 +1,47 @@
 # Changelog
 
+## [0.2.0](https://github.com/Piotr-Gajewski/face-access-system/compare/v0.1.1...v0.2.0) (2026-12-20)
+
+
+### Features
+
+* **biometric-service:** add the service skeleton as a uv workspace ([#94](https://github.com/Piotr-Gajewski/face-access-system/issues/94)) ([e1d7942](https://github.com/Piotr-Gajewski/face-access-system/commit/e1d7942ce8ed96cc22d5bc3d0f386ce2d563854a))
+* **experiments:** add the LFW baseline for recognition variants K and S ([#113](https://github.com/Piotr-Gajewski/face-access-system/issues/113)) ([dc5c3e8](https://github.com/Piotr-Gajewski/face-access-system/commit/dc5c3e8f61e16592aba31dd430aeef4affdee46d))
+
+
+### Bug Fixes
+
+* **deps:** give Dependabot pull requests our labels and uv its own group ([#110](https://github.com/Piotr-Gajewski/face-access-system/issues/110)) ([1335169](https://github.com/Piotr-Gajewski/face-access-system/commit/1335169e9350f5b9a838fcb8ebb34a1465a6bcde))
+* **deps:** keep Dependabot from proposing uv_build apart from uv ([#105](https://github.com/Piotr-Gajewski/face-access-system/issues/105)) ([abc6bac](https://github.com/Piotr-Gajewski/face-access-system/commit/abc6bac6e933d9a89101cdc89ea717f9278b1867))
+* keep Dependabot on Python 3.12 and one uv release, add CodeQL for Python ([#101](https://github.com/Piotr-Gajewski/face-access-system/issues/101)) ([39f74c4](https://github.com/Piotr-Gajewski/face-access-system/commit/39f74c4b51f3168ed757de773e2a9214f94b3f65))
+
+
+### Documentation
+
+* add a sprint issue template and describe sprints ([#84](https://github.com/Piotr-Gajewski/face-access-system/issues/84)) ([46abe07](https://github.com/Piotr-Gajewski/face-access-system/commit/46abe0734663dcabbf9df1f6b42c698382ad04cd))
+* keep agents from viewing research data ([#93](https://github.com/Piotr-Gajewski/face-access-system/issues/93)) ([610bbfb](https://github.com/Piotr-Gajewski/face-access-system/commit/610bbfb4efc26bfa814aaf5283401e04e4c6cb3d))
+* rewrite the README for readers new to the project ([#89](https://github.com/Piotr-Gajewski/face-access-system/issues/89)) ([b3cca83](https://github.com/Piotr-Gajewski/face-access-system/commit/b3cca839dbb65a6fe082f5141080348eef5d2413))
+* show the first result on the front page and add experiment instructions for agents ([#118](https://github.com/Piotr-Gajewski/face-access-system/issues/118)) ([03bc176](https://github.com/Piotr-Gajewski/face-access-system/commit/03bc1763540f6e2dceea99fba96210f3d1aad593))
+* use the research design's metric names in READMEs ([#88](https://github.com/Piotr-Gajewski/face-access-system/issues/88)) ([345e3ff](https://github.com/Piotr-Gajewski/face-access-system/commit/345e3ff7b1330fe89cefb450fa5f654179d26c02))
+
+
+### Build
+
+* bump the python group with 2 updates ([#108](https://github.com/Piotr-Gajewski/face-access-system/issues/108)) ([e4d0a09](https://github.com/Piotr-Gajewski/face-access-system/commit/e4d0a0997ee489e0ef08649881e6e313a3e535a1))
+
+
+### Continuous Integration
+
+* **ai-review:** read the whole change, list lock changes and review with Opus on request ([#115](https://github.com/Piotr-Gajewski/face-access-system/issues/115)) ([07db9b1](https://github.com/Piotr-Gajewski/face-access-system/commit/07db9b1bf364d8cdd6fcee912918ab011f2c5b0e))
+* bump anthropics/claude-code-action from 1.0.292 to 1.0.295 in the github-actions group across 1 directory ([#102](https://github.com/Piotr-Gajewski/face-access-system/issues/102)) ([f9ff46a](https://github.com/Piotr-Gajewski/face-access-system/commit/f9ff46a8d96154337c66b11624b306de8cb1212d))
+* bump anthropics/claude-code-action from 1.0.295 to 1.0.296 in the github-actions group across 1 directory ([#106](https://github.com/Piotr-Gajewski/face-access-system/issues/106)) ([12a4979](https://github.com/Piotr-Gajewski/face-access-system/commit/12a49790f12f1b2c8106a9c7003d35d6d1e36d0a))
+
+
+### Chores
+
+* bump https://github.com/astral-sh/uv-pre-commit from 0.13.12 to 0.13.13 in the uv group ([#111](https://github.com/Piotr-Gajewski/face-access-system/issues/111)) ([f3af8f8](https://github.com/Piotr-Gajewski/face-access-system/commit/f3af8f8bb147eb0f588f586c5d53ee9c7936edc1))
+* bump https://github.com/hadolint/hadolint from v2.15.1 to 2.16.1 in the pre-commit group ([#112](https://github.com/Piotr-Gajewski/face-access-system/issues/112)) ([afc800c](https://github.com/Piotr-Gajewski/face-access-system/commit/afc800ca5ba139626730d7bb8e85c38246827ce2))
+
 ## [0.1.1](https://github.com/Piotr-Gajewski/face-access-system/compare/v0.1.0...v0.1.1) (2026-12-09)
 
 
