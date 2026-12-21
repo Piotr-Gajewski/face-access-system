@@ -10,7 +10,7 @@ members = ["experiments", "libs/face-analysis", "services/biometric-service"]
 # between those places for a while. The lower bound is the oldest uv checked here. Dependabot runs
 # its own uv and fails while that uv is outside the line. Both, and moving to a new line:
 # CONTRIBUTING.md, "Dependency updates"; scripts/check-uv-line.sh keeps uv_build in the same line.
-required-version = ">=0.13.12,<0.14"
+required-version = ">=0.14,<0.15"
 # A release is used a week after upload at the earliest, like the Dependabot cooldown, so a
 # hijacked release has time to be found and pulled (CONTRIBUTING.md, "Dependency updates").
 exclude-newer = "1 week"
