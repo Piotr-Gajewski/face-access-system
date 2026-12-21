@@ -56,7 +56,7 @@ repos:
       - id: ruff-format
 
   - repo: https://github.com/astral-sh/uv-pre-commit
-    # Keep in step with the uv version in ci.yml and in services/biometric-service/Dockerfile
+    # In the uv line of required-version in pyproject.toml, like ci.yml and the Dockerfile (CONTRIBUTING.md)
     rev: a4082238db3c89d91d857df2399780762c2cdf73  # frozen: 0.13.13
     hooks:
       # Fails when uv.lock does not match the pyproject.toml files; fix it with `uv lock`.

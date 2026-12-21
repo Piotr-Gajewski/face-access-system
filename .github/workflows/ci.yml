@@ -31,8 +31,8 @@ jobs:
 
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
         with:
-          # Same uv as the uv-pre-commit hook and the Dockerfile, and one whose checksum this setup-uv
-          # bundles (CONTRIBUTING.md, "Dependency updates"); Dependabot does not update this input.
+          # A uv in the line of required-version in pyproject.toml whose checksum this setup-uv bundles
+          # (CONTRIBUTING.md, "Dependency updates"); Dependabot does not update this input.
           version: "0.13.12"
           require-checksums: true
           # There are no Python dependencies to cache yet; pre-commit has its own cache below.
@@ -100,6 +100,13 @@ jobs:
       - name: Test the package list of the AI review
         run: bash scripts/tests/lock-changes.test.sh
 
+      - name: Test the uv line check
+        run: bash scripts/tests/check-uv-line.test.sh
+
+      # uv stops outside required-version by itself, but does not compare uv_build with it.
+      - name: Check that uv_build is in the uv line of required-version
+        run: bash scripts/check-uv-line.sh
+
   biometric-service:
     # The Python uv workspace: experiments, libs/face-analysis and services/biometric-service.
     # ruff and the uv.lock check run in the pre-commit job; mypy runs only here, because it is slow.
@@ -117,8 +124,8 @@ jobs:
 
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
         with:
-          # Same uv as the uv-pre-commit hook and the Dockerfile, and one whose checksum this setup-uv
-          # bundles (CONTRIBUTING.md, "Dependency updates"); Dependabot does not update this input.
+          # A uv in the line of required-version in pyproject.toml whose checksum this setup-uv bundles
+          # (CONTRIBUTING.md, "Dependency updates"); Dependabot does not update this input.
           version: "0.13.12"
           require-checksums: true
           enable-cache: true

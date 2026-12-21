@@ -30,9 +30,9 @@ updates:
     cooldown:
       default-days: 7
     groups:
-      # The uv hook gets its own pull request: it can wait for a setup-uv release that knows the new uv
-      # (CONTRIBUTING.md, "Dependency updates") while the other hooks come as usual. A dependency goes into
-      # the first group it matches.
+      # The uv hook gets its own pull request: a new uv minor line waits for a setup-uv release that knows
+      # it (CONTRIBUTING.md, "Dependency updates") while the other hooks come as usual. A dependency goes
+      # into the first group it matches.
       uv:
         patterns: ["*/astral-sh/uv-pre-commit"]
       pre-commit:
@@ -51,8 +51,12 @@ updates:
     cooldown:
       default-days: 7
     ignore:
-      # The uv_build bound follows the uv-pre-commit hook, like ci.yml and the Dockerfile (CONTRIBUTING.md).
+      # The uv_build bound follows the uv line of required-version in pyproject.toml (CONTRIBUTING.md).
       - dependency-name: uv-build
+      # OpenCV 5 moved the Haar cascade (cv2.CascadeClassifier) to opencv_contrib, which
+      # face_analysis.detection uses: moving to 5 is a decision of its own, not an update.
+      - dependency-name: opencv-python-headless
+        update-types: ["version-update:semver-major"]
     groups:
       python:
         patterns: ["*"]
@@ -74,7 +78,7 @@ updates:
       # The image follows requires-python (==3.12.*): a new Python minor version is a decision, not an update.
       - dependency-name: python
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
-      # uv is updated through the uv-pre-commit hook, whose cooldown works, and the image follows it.
+      # uv is updated through the uv-pre-commit hook, whose cooldown works; the image stays in its uv line.
       - dependency-name: astral-sh/uv
     groups:
       docker:

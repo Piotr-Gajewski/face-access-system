@@ -4,7 +4,8 @@
 # What may enter the build context: Dockerfile.dockerignore next to this file.
 #
 # Base images are pinned by digest. Dependabot proposes new Python patch versions and digests,
-# but not the uv image: update it by hand with the uv-pre-commit hook and ci.yml (CONTRIBUTING.md).
+# but not the uv image: keep it in the uv line of required-version in the root pyproject.toml,
+# which the first uv sync below enforces, and update it by hand (CONTRIBUTING.md).
 
 FROM ghcr.io/astral-sh/uv:0.13.12@sha256:9a080616fc96583cc7014041433121eec66b0e00d255a25b4d9ba81397716fbb AS uv
 
