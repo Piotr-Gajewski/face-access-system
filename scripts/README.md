@@ -25,6 +25,18 @@ bash scripts/tests/lock-changes.test.sh                      # tests; also run b
 
 The lock file is part of the pull request, so its text only goes into the output, with control characters replaced. Exit codes: 0 listed, 1 a file cannot be read, 2 wrong arguments.
 
+## check-uv-line.sh
+
+Checks that the `uv_build` bound in `[build-system] requires` of every workspace member is in the uv minor line of `required-version` in the root [`pyproject.toml`](../pyproject.toml), e.g. `>=0.13.12,<0.14.0` in the line of `>=0.13.12,<0.14`. uv itself stops when it is outside `required-version`, but it does not compare `uv_build` with it ([CONTRIBUTING.md](../CONTRIBUTING.md#dependency-updates)).
+
+```sh
+bash scripts/check-uv-line.sh                # this repository; also run by the `script tests` CI job
+bash scripts/check-uv-line.sh <directory>    # another workspace root
+bash scripts/tests/check-uv-line.test.sh     # tests; also run by the `script tests` CI job
+```
+
+Both specifiers must have the form `>=X.Y[.Z],<X.(Y+1)[.0]`. Exit codes: 0 every bound in the line, 1 a bound outside the line or a member without `uv_build`, 2 wrong arguments, a file that cannot be read or a `required-version` that is not one minor line.
+
 ## github-setup.sh
 
 Describes the GitHub configuration of this repository as code: repository settings, GitHub Actions permissions, CodeQL code scanning, required Actions secrets (names only), the `main` ruleset with its required CI checks and code scanning results, labels, milestones and the [project board](https://github.com/users/Piotr-Gajewski/projects/2). The target state is at the top of the script; change it there, in a pull request, not in the GitHub interface.
