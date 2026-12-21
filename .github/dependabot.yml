@@ -53,6 +53,10 @@ updates:
     ignore:
       # The uv_build bound follows the uv line of required-version in pyproject.toml (CONTRIBUTING.md).
       - dependency-name: uv-build
+      # OpenCV 5 moved the Haar cascade (cv2.CascadeClassifier) to opencv_contrib, which
+      # face_analysis.detection uses: moving to 5 is a decision of its own, not an update.
+      - dependency-name: opencv-python-headless
+        update-types: ["version-update:semver-major"]
     groups:
       python:
         patterns: ["*"]
