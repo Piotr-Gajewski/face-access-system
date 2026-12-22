@@ -8,7 +8,7 @@ import cv2
 import numpy as np
 
 from face_analysis.images import BgrImage, Landmarks, require_bgr
-from face_analysis.models import YUNET, haar_frontal_face_path, load_verified
+from face_analysis.models import YUNET, load_haar_frontal_face, load_verified
 
 
 @dataclass(frozen=True, eq=False)
@@ -44,7 +44,7 @@ class HaarDetector:
     def __init__(
         self, *, scale_factor: float = 1.1, min_neighbors: int = 3, min_size: int = 60
     ) -> None:
-        self._cascade = cv2.CascadeClassifier(str(haar_frontal_face_path()))
+        self._cascade = load_haar_frontal_face()
         self._scale_factor = scale_factor
         self._min_neighbors = min_neighbors
         self._min_size = min_size

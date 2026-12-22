@@ -6,8 +6,8 @@ import cv2
 import numpy as np
 import pytest
 
+from face_analysis.files import ChecksumError
 from face_experiments import lfw
-from face_experiments.files import ChecksumError
 
 TEN_FOLDS = """2\t1
 Anna_A\t1\t2

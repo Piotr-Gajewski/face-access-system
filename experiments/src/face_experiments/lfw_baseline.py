@@ -14,12 +14,12 @@ from pathlib import Path
 import cv2
 
 from face_analysis import lbp, sface
+from face_analysis import models as model_files
 from face_analysis.detection import Face, FaceDetector, HaarDetector, YuNetDetector
 from face_analysis.images import BgrImage, Template
-from face_analysis.models import HAAR_FRONTAL_FACE_SHA256, SFACE, YUNET
+from face_analysis.models import HAAR_FRONTAL_FACE, SFACE, YUNET
 from face_experiments import lfw
 from face_experiments.evaluation import Settings, make_scores, summarize
-from face_experiments.files import fetch
 from face_experiments.provenance import describe_code, describe_environment
 
 REPOSITORY = Path(__file__).resolve().parents[3]
@@ -158,9 +158,7 @@ def run(view: lfw.View, lfw_root: Path, model_directory: Path, work_directory: P
     results, not_detected = evaluate(
         pairs, lambda image: lfw.read_image(lfw_root, image), variants, SETTINGS
     )
-    models: dict[str, object] = {
-        "K": {"haarcascade_frontalface_default.xml": {"sha256": HAAR_FRONTAL_FACE_SHA256}}
-    }
+    models: dict[str, object] = {"K": {HAAR_FRONTAL_FACE.filename: asdict(HAAR_FRONTAL_FACE)}}
     if "S" in variants:
         models["S"] = {model.filename: asdict(model) for model in (YUNET, SFACE)}
     document = {
@@ -205,8 +203,7 @@ def main(arguments: Sequence[str] | None = None) -> None:
     options = parser.parse_args(arguments)
     if options.step == "prepare":
         lfw.prepare(options.lfw)
-        for model in (YUNET, SFACE):
-            fetch(model.url, model.sha256, options.models / model.filename)
+        model_files.download(options.models)
         print(f"LFW images: {lfw.images_checksum(options.lfw)}")
     else:
         print(run(options.step, options.lfw, options.models, options.work))
