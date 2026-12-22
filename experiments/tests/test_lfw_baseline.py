@@ -174,11 +174,19 @@ def test_list_of_images_without_a_face(tmp_path: Path) -> None:
 
 
 def test_variant_s_needs_landmarks(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    thresholds: list[float] = []
+
+    def detector(directory: Path, *, score_threshold: float) -> FakeDetector:
+        thresholds.append(score_threshold)
+        return FakeDetector()
+
     monkeypatch.setattr(sface, "load_sface", lambda directory: None)
-    monkeypatch.setattr(lfw_baseline, "YuNetDetector", lambda directory: FakeDetector())
+    monkeypatch.setattr(lfw_baseline, "YuNetDetector", detector)
 
     variant = lfw_baseline.variant_s(tmp_path)
 
+    # The protocol of the baseline fixes OpenCV's default, whatever the default of face-analysis
+    assert thresholds == [0.9]
     with pytest.raises(ValueError, match="landmarks"):
         variant.template(np.zeros((10, 10, 3), dtype=np.uint8), Face(0, 0, 5, 5))
 

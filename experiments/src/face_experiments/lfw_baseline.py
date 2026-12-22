@@ -27,6 +27,8 @@ RESULTS = REPOSITORY / "experiments" / "results"
 DATA = Path.home() / "data"
 
 SETTINGS = Settings(target_fmrs=(0.01, 0.001), replicates=2000, seed=20261215)
+# OpenCV's default, fixed by the protocol; the default of face-analysis may change (#121)
+YUNET_SCORE_THRESHOLD = 0.9
 
 type Distance = Callable[[Template, Template], float]
 
@@ -97,15 +99,23 @@ def variant_k() -> Variant:
     )
 
 
-def variant_s(model_directory: Path) -> Variant:
-    model = sface.load_sface(model_directory)
+def s_template(model: sface.EmbeddingModel) -> Callable[[BgrImage, Face], Template]:
+    """Return the template of variant S: alignment on the landmarks, then SFace."""
 
     def template(image: BgrImage, face: Face) -> Template:
         if face.landmarks is None:
             raise ValueError("SFace needs landmarks")
         return sface.sface_template(model, sface.align_face(image, face.landmarks))
 
-    return Variant("S", YuNetDetector(model_directory), template)
+    return template
+
+
+def variant_s(model_directory: Path) -> Variant:
+    return Variant(
+        "S",
+        YuNetDetector(model_directory, score_threshold=YUNET_SCORE_THRESHOLD),
+        s_template(sface.load_sface(model_directory)),
+    )
 
 
 def evaluate(
@@ -167,13 +177,7 @@ def run(view: lfw.View, lfw_root: Path, model_directory: Path, work_directory: P
         "code": code,
         "environment": describe_environment(),
         "models": models,
-        "dataset": {
-            "name": "LFW, original images",
-            "files": {file.filename: file.sha256 for file in lfw.FILES},
-            "images_sha256": lfw.images_checksum(lfw_root),
-            "pairs": len(pairs),
-            "folds": len({pair.fold for pair in pairs}),
-        },
+        "dataset": describe_dataset(lfw_root, pairs),
         "settings": asdict(SETTINGS),
         "results": results,
     }
@@ -182,6 +186,16 @@ def run(view: lfw.View, lfw_root: Path, model_directory: Path, work_directory: P
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(document, indent=2, allow_nan=False) + "\n", encoding="utf-8")
     return output
+
+
+def describe_dataset(lfw_root: Path, pairs: Sequence[lfw.Pair]) -> dict[str, object]:
+    return {
+        "name": "LFW, original images",
+        "files": {file.filename: file.sha256 for file in lfw.FILES},
+        "images_sha256": lfw.images_checksum(lfw_root),
+        "pairs": len(pairs),
+        "folds": len({pair.fold for pair in pairs}),
+    }
 
 
 def write_not_detected(path: Path, images: Mapping[str, list[lfw.ImageId]]) -> None:
