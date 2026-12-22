@@ -20,7 +20,7 @@ Early development. The engineering foundation is in place, and the first measure
 | Web admin panel with a live view of access attempts | Planned |
 | Door reader (Raspberry Pi) and its simulator | Planned |
 | Defence layers: passive liveness detection (P) and an active challenge (W) | Planned |
-| MLOps: experiment tracking and a model registry in MLflow, a model card for every model | Planned |
+| MLOps: a [model registry](docs/models/README.md) with source, licence, training data and checksum of every model, and a model card for each; experiment tracking in MLflow from phase 2 | Registry working; model cards in progress |
 | Observability: request tracing with OpenTelemetry and Jaeger, which measures the latency of each defence layer | Planned |
 | Security: threat model, security tests of the API and the panel, SBOM of container images, data protection impact assessment | Planned |
 | System documentation site: MkDocs, arc42, architecture decision records | Planned |
@@ -137,7 +137,7 @@ How work is done is described in [CONTRIBUTING.md](CONTRIBUTING.md); instruction
 
 ## Data and privacy
 
-This repository never contains biometric data, recordings, datasets, secrets or model weights with restricted licences. Models will be listed in a model registry with their source and licence.
+This repository never contains biometric data, recordings, datasets, secrets or model weights with restricted licences. Every model is listed in the [model registry](docs/models/README.md) with its source and licence, and its weights are downloaded outside the repository and verified by checksum.
 
 ## License
 

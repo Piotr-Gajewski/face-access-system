@@ -14,8 +14,8 @@ from typing import Literal
 import cv2
 import numpy as np
 
+from face_analysis.files import fetch
 from face_analysis.images import BgrImage
-from face_experiments.files import fetch
 
 IMAGE_SIZE = 250
 IMAGE_COUNT = 13233

@@ -7,7 +7,7 @@ Stateless face analysis service, reachable only from `access-service` and withou
 - **P** – passive liveness on single frames
 - **W** – active challenge: face landmarks and head pose, checking that the sequence follows the command
 
-The variant is chosen per request. Every response names the model and its version, so `access-service` can record them in the audit log. Model weights are not stored in this repository; each model is listed in a model registry with its source and licence.
+The variant is chosen per request. Every response names the model and its version, so `access-service` can record them in the audit log. Model weights are not stored in this repository; each model is listed in the [model registry](../../docs/models/README.md) with its source and licence.
 
 | | |
 |---|---|

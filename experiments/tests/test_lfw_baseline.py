@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from face_analysis import sface
+from face_analysis import models, sface
 from face_analysis.detection import Face
 from face_analysis.images import BgrImage, Template
 from face_experiments import lfw, lfw_baseline
@@ -221,12 +221,8 @@ def test_prepare_downloads_the_dataset_and_the_models(
     fetched: list[Path] = []
     monkeypatch.setattr(lfw, "prepare", fetched.append)
     monkeypatch.setattr(lfw, "images_checksum", lambda root: "0" * 64)
-    monkeypatch.setattr(lfw_baseline, "fetch", lambda url, sha256, path: fetched.append(path))
+    monkeypatch.setattr(models, "download", fetched.append)
 
     lfw_baseline.main(["prepare", "--lfw", str(tmp_path / "lfw"), "--models", str(tmp_path / "m")])
 
-    assert fetched == [
-        tmp_path / "lfw",
-        tmp_path / "m" / "face_detection_yunet_2023mar.onnx",
-        tmp_path / "m" / "face_recognition_sface_2021dec.onnx",
-    ]
+    assert fetched == [tmp_path / "lfw", tmp_path / "m"]

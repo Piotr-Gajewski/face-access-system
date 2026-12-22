@@ -12,7 +12,7 @@ Face detection, recognition (variants K and S) and liveness detection (P and W) 
 | K | Haar cascade | LBP histograms, 2891 values | Hellinger |
 | S | YuNet, five landmarks | SFace embedding, 128 values | cosine |
 
-How well they work: [LFW baseline](../../experiments/lfw-baseline.md). The models of S are not in the repository: `models.py` pins their source, licence and SHA-256, and a file with another checksum is not loaded.
+How well they work: [LFW baseline](../../experiments/lfw-baseline.md). The models are not in the repository: `models.py` pins their source, licence and SHA-256, and a file with another checksum is not loaded. Source, licence and training data of each model, and how to download the weights: [model registry](../../docs/models/README.md).
 
 ## Why a separate package
 

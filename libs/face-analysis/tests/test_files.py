@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from face_experiments.files import ChecksumError, fetch
+from face_analysis.files import ChecksumError, fetch
 
 CONTENT = b"dataset"
 SHA256 = hashlib.sha256(CONTENT).hexdigest()
