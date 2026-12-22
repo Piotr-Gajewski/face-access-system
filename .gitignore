@@ -9,6 +9,7 @@ Thumbs.db
 # --- Secrets (never commit) ---
 .env
 .env.*
+*.env
 !.env.example
 *.pem
 *.key
