@@ -1,5 +1,36 @@
 # Changelog
 
+## [0.3.0](https://github.com/Piotr-Gajewski/face-access-system/compare/v0.2.0...v0.3.0) (2026-12-22)
+
+
+### Features
+
+* add the model registry and one verified download of the weights ([#133](https://github.com/Piotr-Gajewski/face-access-system/issues/133)) ([e2dd57f](https://github.com/Piotr-Gajewski/face-access-system/commit/e2dd57fcca2e51c81b76e0403ab619c7eef2cd03))
+
+
+### Bug Fixes
+
+* **deps:** keep one uv minor line with required-version ([#130](https://github.com/Piotr-Gajewski/face-access-system/issues/130)) ([9afe5e3](https://github.com/Piotr-Gajewski/face-access-system/commit/9afe5e34fa12c6ab6084cc24b679556547388fab))
+
+
+### Documentation
+
+* add model cards for YuNet, SFace and the Haar cascade ([#135](https://github.com/Piotr-Gajewski/face-access-system/issues/135)) ([da91203](https://github.com/Piotr-Gajewski/face-access-system/commit/da91203ae4384cddaf7b9dcea57c3ff8d98d2dea))
+* keep the LFW protocol commit and require protocols on main before the run ([#132](https://github.com/Piotr-Gajewski/face-access-system/issues/132)) ([2511e13](https://github.com/Piotr-Gajewski/face-access-system/commit/2511e139a5612a12f4d60929fa1c6135c6618711))
+* link the model download from the experiment instructions ([#134](https://github.com/Piotr-Gajewski/face-access-system/issues/134)) ([7168425](https://github.com/Piotr-Gajewski/face-access-system/commit/7168425b857294d3364e17f1e72d73a56b4f1d9b))
+
+
+### Continuous Integration
+
+* bump googleapis/release-please-action from 5.0.2 to 5.0.3 in the github-actions group ([#131](https://github.com/Piotr-Gajewski/face-access-system/issues/131)) ([dfe4b05](https://github.com/Piotr-Gajewski/face-access-system/commit/dfe4b0522b171626616a12efdb0b0aed1de03a21))
+* bump the github-actions group with 2 updates ([#124](https://github.com/Piotr-Gajewski/face-access-system/issues/124)) ([cad3774](https://github.com/Piotr-Gajewski/face-access-system/commit/cad377417d90a287d268602227a00a899fca36d9))
+
+
+### Chores
+
+* bump https://github.com/astral-sh/ruff-pre-commit from v0.17.6 to 0.17.7 in the pre-commit group ([#125](https://github.com/Piotr-Gajewski/face-access-system/issues/125)) ([869e0e3](https://github.com/Piotr-Gajewski/face-access-system/commit/869e0e379350af68cc65238d7ea7e0a78697f1aa))
+* bump https://github.com/astral-sh/uv-pre-commit from 0.13.13 to 0.13.15 in the uv group across 1 directory ([#123](https://github.com/Piotr-Gajewski/face-access-system/issues/123)) ([b8c9d05](https://github.com/Piotr-Gajewski/face-access-system/commit/b8c9d05fc7e1d66e892a05432bea9e5fd9bf68cd))
+
 ## [0.2.0](https://github.com/Piotr-Gajewski/face-access-system/compare/v0.1.1...v0.2.0) (2026-12-20)
 
 
