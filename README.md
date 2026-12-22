@@ -20,7 +20,7 @@ Early development. The engineering foundation is in place, and the first measure
 | Web admin panel with a live view of access attempts | Planned |
 | Door reader (Raspberry Pi) and its simulator | Planned |
 | Defence layers: passive liveness detection (P) and an active challenge (W) | Planned |
-| MLOps: a [model registry](docs/models/README.md) with source, licence, training data and checksum of every model, and a model card for each; experiment tracking in MLflow from phase 2 | Registry working; model cards in progress |
+| MLOps: a [model registry](docs/models/README.md) with source, licence, training data and checksum of every model, and a model card for each; experiment tracking in MLflow from phase 2 | Registry and model cards working |
 | Observability: request tracing with OpenTelemetry and Jaeger, which measures the latency of each defence layer | Planned |
 | Security: threat model, security tests of the API and the panel, SBOM of container images, data protection impact assessment | Planned |
 | System documentation site: MkDocs, arc42, architecture decision records | Planned |
