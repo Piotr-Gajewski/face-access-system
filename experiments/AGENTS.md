@@ -12,7 +12,7 @@ uv run python -m face_experiments.lfw_baseline development  # choose the distanc
 uv run python -m face_experiments.lfw_baseline ten-folds    # the result
 ```
 
-What each step does and why: [lfw-baseline.md](lfw-baseline.md#running-it).
+What each step does and why: [lfw-baseline.md](lfw-baseline.md#running-it). `prepare` gets the model weights with the one documented download, which checks their checksums: [model registry](../docs/models/README.md#download-and-verify-the-weights).
 
 ## Rules
 
