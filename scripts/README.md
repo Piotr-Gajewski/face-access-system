@@ -19,7 +19,7 @@ The allowed types are in `TYPES` at the top of the script. The tests fail if the
 Turns the JSON answer of the [AI review](../CONTRIBUTING.md#ai-review) into the Markdown of its pull request comment. [`ai-review.yml`](../.github/workflows/ai-review.yml) runs it; the JSON follows [`findings.schema.json`](../.github/ai-review/findings.schema.json).
 
 ```sh
-REVIEW_JSON='{"summary":"...","checked":[],"findings":[]}' REPO=owner/repo HEAD_SHA=<full sha> \
+REVIEW_JSON='{"summary":"...","checked":[],"missing_criteria":[],"findings":[]}' REPO=owner/repo HEAD_SHA=<full sha> \
   RUN_URL=<url> MODEL=<model> bash scripts/format-ai-review.sh > comment.md
 bash scripts/tests/format-ai-review.test.sh   # tests; also run by the `script tests` CI job
 ```
