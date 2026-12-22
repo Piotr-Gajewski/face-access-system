@@ -4,7 +4,7 @@
 
 How well do variants K (Haar cascade, LBP histograms) and S (YuNet, SFace) tell people apart, without attacks and without defence layers? This is the test of hypothesis H1: S separates people better than K.
 
-The protocol below was committed before the first run on the data. Later changes are listed under [Deviations](#deviations).
+The protocol below was [committed before the first run](https://github.com/Piotr-Gajewski/face-access-system/commit/91e8edabfc67f41df5751fab1165ded3e00810b8) on the data (`91e8eda` in #113; the squash merge folded it into one commit with the results, so the tag `protocol/lfw-baseline` keeps it). Later changes are listed under [Deviations](#deviations).
 
 ## Protocol
 

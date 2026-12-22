@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # format-ai-review.sh - turns the JSON of the AI reviewer into the Markdown of a pull request comment.
 #
-#   REVIEW_JSON='{"summary":"...","checked":[],"findings":[]}' REPO=owner/repo HEAD_SHA=<sha> \
+#   REVIEW_JSON='{"summary":"...","checked":[],"missing_criteria":[],"findings":[]}' REPO=owner/repo HEAD_SHA=<sha> \
 #     RUN_URL=<url> MODEL=<model> bash scripts/format-ai-review.sh > comment.md
 #
 # Used by .github/workflows/ai-review.yml (CONTRIBUTING.md, "AI review"). The JSON follows

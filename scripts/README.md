@@ -14,6 +14,18 @@ The title is read from the `PR_TITLE` environment variable only. It is text from
 
 The allowed types are in `TYPES` at the top of the script. The tests fail if the pull request template, the table in `CONTRIBUTING.md` or `changelog-sections` in `release-please-config.json` list different ones.
 
+## format-ai-review.sh
+
+Turns the JSON answer of the [AI review](../CONTRIBUTING.md#ai-review) into the Markdown of its pull request comment. [`ai-review.yml`](../.github/workflows/ai-review.yml) runs it; the JSON follows [`findings.schema.json`](../.github/ai-review/findings.schema.json).
+
+```sh
+REVIEW_JSON='{"summary":"...","checked":[],"missing_criteria":[],"findings":[]}' REPO=owner/repo HEAD_SHA=<full sha> \
+  RUN_URL=<url> MODEL=<model> bash scripts/format-ai-review.sh > comment.md
+bash scripts/tests/format-ai-review.test.sh   # tests; also run by the `script tests` CI job
+```
+
+Every input comes through the environment: `REVIEW_JSON` (the review), `REPO` (`owner/repo`), `HEAD_SHA` (the full commit SHA reviewed), `RUN_URL` (the workflow run) and `MODEL`. The review is text written by a model that has read the pull request, so it is never an argument or part of shell code, and the comment cannot mention people. The comment goes to standard output. Exit codes: 0 comment printed, 1 the JSON is not a valid review, 2 wrong usage (an argument, a missing variable, a malformed `REPO` or `HEAD_SHA`).
+
 ## lock-changes.sh
 
 Lists the packages that changed between two versions of `uv.lock`: added, removed and changed, with versions and sources. The [AI review](../CONTRIBUTING.md#ai-review) gives the reviewer this list instead of the long, generated diff of the lock file, so its turns go to the code.

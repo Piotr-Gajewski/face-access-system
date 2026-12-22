@@ -20,5 +20,5 @@ What each step does and why: [lfw-baseline.md](lfw-baseline.md#running-it).
 - Never run an experiment in CI or in a test. CI has no data, and tests use synthetic data only.
 - Never open, display or upload an image from `~/data`, and never print templates, embeddings or LFW file names, which are names of people ([AGENTS.md](../AGENTS.md#research-data)). To debug, print counts, scores or bounding boxes, or use synthetic images.
 - Never edit a result file by hand. Numbers in documentation and in the thesis come from result files; to change one, run the experiment again.
-- The protocol of an experiment (`<name>.md`) is committed before its first run. A change after that goes under "Deviations" in the protocol, with the reason.
+- The protocol of an experiment (`<name>.md`) is merged to `main` in a pull request of its own before its first run; the results come in a later pull request. A squash merge folds all commits of a pull request into one, so a protocol that comes with its results does not show on `main` that it was first. A change after the first run goes under "Deviations" in the protocol, with the reason.
 - A new experiment is a module in `src/face_experiments/`, a protocol `<name>.md`, its result files in `results/` and a row in the table of [README.md](README.md).
