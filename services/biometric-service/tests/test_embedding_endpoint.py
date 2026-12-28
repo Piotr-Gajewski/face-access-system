@@ -7,11 +7,15 @@ tests check how the service translates requests, results and errors.
 import base64
 import json
 import logging
+import os
+import sys
+import tempfile
 import threading
 import time
 import traceback
 from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from http import HTTPStatus
 from pathlib import Path
 from typing import Any
@@ -214,6 +218,7 @@ def test_jpeg_is_accepted(client: TestClient, embedder: FakeEmbedder) -> None:
         pytest.param(encode(".bmp", noise()), "image/png", id="bmp-labelled-png"),
         pytest.param(encode(".webp", noise()), "image/jpeg", id="webp-labelled-jpeg"),
         pytest.param(b"GIF89a" + bytes(100), "image/png", id="gif-labelled-png"),
+        pytest.param(b"", "image/png", id="empty-body"),
     ],
 )
 def test_other_than_jpeg_or_png_is_unsupported(
@@ -524,6 +529,81 @@ def test_concurrent_requests_never_overlap_in_the_embedder(settings: Settings) -
     assert [response.status_code for response in responses] == [200] * 8
     assert len(embedder.images) == 8
     assert embedder.peak == 1
+
+
+def test_service_keeps_working_after_an_unexpected_error(settings: Settings) -> None:
+    embedder = FakeEmbedder(RuntimeError("unexpected"))
+    with TestClient(create_app(settings, embedder), raise_server_exceptions=False) as client:
+        assert_problem(post(client), 500, "about:blank")
+        embedder.outcome = FaceEmbedding(template=TEMPLATE, confidence=0.93)
+        # A lock that the error left closed would make this request hang
+        assert post(client).status_code == 200
+
+
+# Nothing is written to disk
+
+
+class WriteAudit:
+    """Records the files that Python code opens for writing while ``active``.
+
+    An audit hook cannot be removed, so there is one for the whole module. Files written by native
+    code, such as ``cv2.imwrite``, are not seen.
+    """
+
+    def __init__(self) -> None:
+        self.active = False
+        self.paths: list[str] = []
+        sys.addaudithook(self._hook)
+
+    def _hook(self, event: str, arguments: tuple[Any, ...]) -> None:
+        if self.active and event == "open":
+            path, _, flags = arguments
+            if flags & (os.O_WRONLY | os.O_RDWR | os.O_CREAT):
+                self.paths.append(str(path))
+
+    @contextmanager
+    def record(self) -> Iterator[list[str]]:
+        self.paths = []
+        self.active = True
+        try:
+            yield self.paths
+        finally:
+            self.active = False
+
+
+@pytest.fixture(scope="module")
+def write_audit() -> WriteAudit:
+    return WriteAudit()
+
+
+def test_write_audit_sees_written_and_temporary_files(
+    write_audit: WriteAudit, tmp_path: Path
+) -> None:
+    with write_audit.record() as written:
+        (tmp_path / "file").write_bytes(b"1")
+        with tempfile.TemporaryFile() as file:
+            file.write(b"1")
+
+    assert len(written) >= 2
+
+
+@pytest.mark.parametrize("outcome", [None, NoFaceError(), RuntimeError("unexpected")])
+def test_request_writes_nothing_to_disk(
+    settings: Settings, write_audit: WriteAudit, outcome: Exception | None
+) -> None:
+    # Over 1 MiB, the size from which Starlette moves uploaded files to disk
+    content = encode(".png", noise(700, 700))
+    assert len(content) > 1024 * 1024
+    embedder = FakeEmbedder(outcome)
+    app = create_app(settings, embedder)
+    with (
+        TestClient(app, raise_server_exceptions=False) as client,
+        write_audit.record() as written,
+    ):
+        post(client, content)
+
+    assert len(embedder.images) == 1
+    assert written == []
 
 
 # No image bytes and no embedding values in logs or error bodies
