@@ -10,9 +10,12 @@ Run an experiment only when the owner asks: it reads `~/data`, takes long and pr
 uv run python -m face_experiments.lfw_baseline prepare      # download LFW and the models to ~/data
 uv run python -m face_experiments.lfw_baseline development  # choose the distance for K
 uv run python -m face_experiments.lfw_baseline ten-folds    # the result
+
+uv run python -m face_experiments.yunet_threshold development  # choose the YuNet threshold
+uv run python -m face_experiments.yunet_threshold ten-folds    # only when it is not 0.90
 ```
 
-What each step does and why: [lfw-baseline.md](lfw-baseline.md#running-it). `prepare` gets the model weights with the one documented download, which checks their checksums: [model registry](../docs/models/README.md#download-and-verify-the-weights).
+What each step does and why: [lfw-baseline.md](lfw-baseline.md#running-it), [yunet-threshold.md](yunet-threshold.md#running-it). `prepare` gets the model weights with the one documented download, which checks their checksums: [model registry](../docs/models/README.md#download-and-verify-the-weights).
 
 ## Rules
 
