@@ -27,7 +27,7 @@ repos:
       - id: gitleaks
 
   - repo: https://github.com/shellcheck-py/shellcheck-py
-    rev: a6564f5d57444e123433a5c9af733e3975c77229  # frozen: v0.11.0.1-1
+    rev: 8dc88d495a00d8777322d609d3bbeb32fe16bfda  # frozen: v0.12.0.1-1
     hooks:
       - id: shellcheck
 
@@ -48,7 +48,7 @@ repos:
 
   - repo: https://github.com/astral-sh/ruff-pre-commit
     # The only pin of ruff: it is not a dev dependency, so local runs and CI use this version
-    rev: 38633d9dcfcefeec97cfd6ca7d3466f08dd696d4  # frozen: v0.17.7
+    rev: 580f4ecf88124e8226fb96231fe92f115d14b339  # frozen: v0.17.8
     hooks:
       # Configuration: [tool.ruff] in pyproject.toml
       - id: ruff-check
@@ -66,7 +66,7 @@ repos:
         files: (^|/)(uv\.lock|pyproject\.toml|uv\.toml)$
 
   - repo: https://github.com/hadolint/hadolint
-    rev: 362774a60f0f9bec4aabb7c6c367a7c40630ee00  # frozen: v2.16.1
+    rev: 705243a7125060530cad1a88f8b04c39934a8345  # frozen: v2.17.0
     hooks:
       # The hook runs ghcr.io/hadolint/hadolint without a tag (latest); this entry pins the image
       # of the same release by digest. Dependabot does not update it: change it with `rev`.
