@@ -1,0 +1,624 @@
+"""POST /embeddings: the response, every error of the contract, limits, start, concurrency, leaks.
+
+Analysis is tested in face-analysis; here a fake embedder stands in for YuNet and SFace, and the
+tests check how the service translates requests, results and errors.
+"""
+
+import base64
+import json
+import logging
+import threading
+import time
+import traceback
+from collections.abc import Callable, Iterator
+from concurrent.futures import ThreadPoolExecutor
+from http import HTTPStatus
+from pathlib import Path
+from typing import Any
+
+import cv2
+import numpy as np
+import numpy.typing as npt
+import pytest
+from fastapi.testclient import TestClient
+from httpx2 import Response
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
+
+from biometric_service.app import create_app
+from biometric_service.problems import MEDIA_TYPE, TYPE_PREFIX, Problem
+from biometric_service.settings import Settings
+from face_analysis import models
+from face_analysis.embedding import (
+    FaceEmbedder,
+    FaceEmbedding,
+    FaceTooSmallError,
+    NoFaceError,
+    SeveralFacesError,
+)
+from face_analysis.images import BgrImage, Template
+
+PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+
+
+def unit_vector(size: int, seed: int) -> Template:
+    vector = np.random.default_rng(seed).standard_normal(size).astype(np.float32)
+    template: Template = (vector / np.linalg.norm(vector)).astype(np.float32)
+    return template
+
+
+TEMPLATE = unit_vector(128, seed=7)
+
+
+def noise(height: int = 48, width: int = 64, seed: int = 0) -> BgrImage:
+    image: BgrImage = np.random.default_rng(seed).integers(
+        0, 256, (height, width, 3), dtype=np.uint8
+    )
+    return image
+
+
+def encode(extension: str, image: npt.NDArray[np.integer[Any]]) -> bytes:
+    encoded, buffer = cv2.imencode(extension, image)
+    assert encoded
+    return buffer.tobytes()
+
+
+PNG = encode(".png", noise())
+
+
+class FakeEmbedder:
+    """Returns ``outcome`` or raises it; records the images and how many calls overlap."""
+
+    def __init__(
+        self,
+        outcome: FaceEmbedding | Exception | None = None,
+        *,
+        delay: float = 0.0,
+    ) -> None:
+        self.outcome = (
+            FaceEmbedding(template=TEMPLATE, confidence=0.93) if outcome is None else outcome
+        )
+        self.delay = delay
+        self.images: list[BgrImage] = []
+        self.active = 0
+        self.peak = 0
+        self._guard = threading.Lock()
+
+    def embed(self, image: BgrImage) -> FaceEmbedding:
+        with self._guard:
+            self.images.append(image)
+            self.active += 1
+            self.peak = max(self.peak, self.active)
+        try:
+            time.sleep(self.delay)
+            if isinstance(self.outcome, Exception):
+                raise self.outcome
+            return self.outcome
+        finally:
+            with self._guard:
+                self.active -= 1
+
+
+class ServerLog:
+    """Keeps what uvicorn would log about an exception that leaves the application."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+        self.entries: list[str] = []
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        try:
+            await self.app(scope, receive, send)
+        except Exception as error:
+            self.entries.append("".join(traceback.format_exception(error)))
+            raise
+
+
+@pytest.fixture
+def settings(tmp_path: Path) -> Settings:
+    return Settings(model_directory=tmp_path)
+
+
+@pytest.fixture
+def embedder() -> FakeEmbedder:
+    return FakeEmbedder()
+
+
+@pytest.fixture
+def client(settings: Settings, embedder: FakeEmbedder) -> Iterator[TestClient]:
+    with TestClient(create_app(settings, embedder)) as test_client:
+        yield test_client
+
+
+def post(
+    client: TestClient,
+    content: bytes | Iterator[bytes] = PNG,
+    content_type: str | None = "image/png",
+    params: dict[str, str] | None = None,
+) -> Response:
+    headers = {"Content-Type": content_type} if content_type else {}
+    return client.post(
+        "/embeddings",
+        params={"variant": "S"} if params is None else params,
+        content=content,
+        headers=headers,
+    )
+
+
+def assert_problem(response: Response, status: int, name: str) -> dict[str, Any]:
+    """Check Problem Details of the contract; ``name`` is the end of ``type``, or about:blank."""
+    assert response.status_code == status, response.text
+    assert response.headers["content-type"].split(";")[0].strip() == MEDIA_TYPE
+    body: dict[str, Any] = response.json()
+    Problem.model_validate(body)
+    assert body["status"] == status
+    assert body["title"]
+    if name == "about:blank":
+        assert body["type"] == "about:blank"
+        # RFC 9457, section 4.2.1
+        assert body["title"] == HTTPStatus(status).phrase
+        assert body.get("detail") is None
+    else:
+        assert body["type"] == TYPE_PREFIX + name
+    return body
+
+
+# The response
+
+
+def test_image_with_one_face_gives_its_embedding_and_the_models(
+    client: TestClient, embedder: FakeEmbedder
+) -> None:
+    response = post(client)
+
+    assert response.status_code == 200, response.text
+    assert response.headers["content-type"].split(";")[0] == "application/json"
+    body = response.json()
+    assert set(body) == {"embedding", "detection", "recognition"}
+    assert len(body["embedding"]) == 128
+    np.testing.assert_allclose(body["embedding"], TEMPLATE, rtol=1e-6)
+    assert body["detection"] == {
+        "confidence": pytest.approx(0.93),
+        "model": {"name": models.YUNET.name, "version": models.YUNET.version},
+    }
+    assert body["recognition"] == {
+        "model": {"name": models.SFACE.name, "version": models.SFACE.version}
+    }
+
+
+def test_embedder_gets_the_decoded_image(client: TestClient, embedder: FakeEmbedder) -> None:
+    post(client)
+
+    assert len(embedder.images) == 1
+    assert embedder.images[0].dtype == np.uint8
+    assert np.array_equal(embedder.images[0], noise())
+
+
+def test_jpeg_is_accepted(client: TestClient, embedder: FakeEmbedder) -> None:
+    response = post(client, encode(".jpg", noise(40, 50)), "image/jpeg")
+
+    assert response.status_code == 200, response.text
+    assert embedder.images[0].shape == (40, 50, 3)
+
+
+# Errors of the contract
+
+
+@pytest.mark.parametrize(
+    ("content", "content_type"),
+    [
+        pytest.param(PNG, "text/plain", id="png-as-text"),
+        pytest.param(PNG, "application/octet-stream", id="png-as-octet-stream"),
+        pytest.param(PNG, None, id="no-content-type"),
+        pytest.param(encode(".bmp", noise()), "image/bmp", id="bmp"),
+        pytest.param(b"GIF89a" + bytes(100), "image/gif", id="gif"),
+        pytest.param(encode(".bmp", noise()), "image/png", id="bmp-labelled-png"),
+        pytest.param(encode(".webp", noise()), "image/jpeg", id="webp-labelled-jpeg"),
+        pytest.param(b"GIF89a" + bytes(100), "image/png", id="gif-labelled-png"),
+    ],
+)
+def test_other_than_jpeg_or_png_is_unsupported(
+    client: TestClient, embedder: FakeEmbedder, content: bytes, content_type: str | None
+) -> None:
+    assert_problem(post(client, content, content_type), 415, "unsupported-image")
+    assert embedder.images == []
+
+
+def test_several_images_in_one_request_are_unsupported(
+    client: TestClient, embedder: FakeEmbedder
+) -> None:
+    response = client.post(
+        "/embeddings",
+        params={"variant": "S"},
+        files=[("image", ("a.png", PNG, "image/png")), ("image", ("b.png", PNG, "image/png"))],
+    )
+
+    assert_problem(response, 415, "unsupported-image")
+    assert embedder.images == []
+
+
+@pytest.mark.parametrize(
+    ("content", "content_type"),
+    [
+        pytest.param(PNG_SIGNATURE + bytes(range(256)), "image/png", id="png"),
+        pytest.param(PNG[: len(PNG) // 2], "image/png", id="truncated-png"),
+        pytest.param(b"\xff\xd8\xff\xe0" + bytes(range(256)), "image/jpeg", id="jpeg"),
+    ],
+)
+def test_damaged_image_is_undecodable(
+    client: TestClient, embedder: FakeEmbedder, content: bytes, content_type: str
+) -> None:
+    assert_problem(post(client, content, content_type), 400, "undecodable-image")
+    assert embedder.images == []
+
+
+@pytest.mark.parametrize(
+    ("error", "name"),
+    [
+        (NoFaceError(), "no-face"),
+        (SeveralFacesError(), "several-faces"),
+        (FaceTooSmallError(), "face-too-small"),
+    ],
+)
+def test_face_errors(settings: Settings, error: Exception, name: str) -> None:
+    with TestClient(create_app(settings, FakeEmbedder(error))) as client:
+        assert_problem(post(client), 422, name)
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        pytest.param({}, id="missing"),
+        pytest.param({"variant": "K"}, id="other-variant"),
+        pytest.param({"variant": "s"}, id="lower-case"),
+        pytest.param({"variant": ""}, id="empty"),
+    ],
+)
+def test_invalid_variant(
+    client: TestClient, embedder: FakeEmbedder, params: dict[str, str]
+) -> None:
+    body = assert_problem(post(client, params=params), 422, "invalid-request")
+
+    assert "variant" in (body.get("detail") or "")
+    assert embedder.images == []
+
+
+def test_invalid_parameter_is_named_but_its_value_is_not_repeated(client: TestClient) -> None:
+    value = "QZXJ-value-of-the-request"
+
+    response = post(client, params={"variant": value})
+
+    body = assert_problem(response, 422, "invalid-request")
+    assert "variant" in (body.get("detail") or "")
+    assert value not in response.text
+
+
+def test_body_over_the_limit_is_too_large(tmp_path: Path, embedder: FakeEmbedder) -> None:
+    settings = Settings(model_directory=tmp_path, max_request_bytes=len(PNG) - 1)
+    with TestClient(create_app(settings, embedder)) as client:
+        assert_problem(post(client), 413, "request-too-large")
+    assert embedder.images == []
+
+
+def test_unexpected_error_hides_its_message(settings: Settings) -> None:
+    hidden = "QZXJ-internal-detail"
+    app = create_app(settings, FakeEmbedder(RuntimeError(hidden)))
+    with TestClient(app, raise_server_exceptions=False) as client:
+        response = post(client)
+
+    assert_problem(response, 500, "about:blank")
+    assert hidden not in response.text
+
+
+def test_unknown_path_is_problem_details(client: TestClient) -> None:
+    assert_problem(client.get("/no-such-endpoint"), 404, "about:blank")
+
+
+def test_other_method_is_problem_details(client: TestClient) -> None:
+    assert_problem(client.get("/embeddings", params={"variant": "S"}), 405, "about:blank")
+
+
+# Limits
+
+
+@pytest.mark.parametrize("chunked", [False, True], ids=["content-length", "chunked"])
+@pytest.mark.parametrize(
+    ("limit", "status"),
+    [
+        pytest.param(len(PNG) + 1, 200, id="below"),
+        pytest.param(len(PNG), 200, id="at"),
+        pytest.param(len(PNG) - 1, 413, id="above"),
+    ],
+)
+def test_request_size_limit(
+    tmp_path: Path, embedder: FakeEmbedder, chunked: bool, limit: int, status: int
+) -> None:
+    settings = Settings(model_directory=tmp_path, max_request_bytes=limit)
+    middle = len(PNG) // 2
+    with TestClient(create_app(settings, embedder)) as client:
+        content: bytes | Iterator[bytes] = iter([PNG[:middle], PNG[middle:]]) if chunked else PNG
+        request = client.build_request(
+            "POST",
+            "/embeddings",
+            params={"variant": "S"},
+            content=content,
+            headers={"Content-Type": "image/png"},
+        )
+        assert ("content-length" in request.headers) is not chunked
+        response = client.send(request)
+
+    if status == 200:
+        assert response.status_code == 200, response.text
+        assert len(embedder.images) == 1
+    else:
+        assert_problem(response, 413, "request-too-large")
+        assert embedder.images == []
+
+
+def test_body_is_not_read_far_beyond_the_limit(tmp_path: Path, embedder: FakeEmbedder) -> None:
+    chunk_size, chunks, limit = 64 * 1024, 64, 256 * 1024
+    settings = Settings(model_directory=tmp_path, max_request_bytes=limit)
+    app = create_app(settings, embedder)
+    read = 0
+    sent: list[Message] = []
+
+    async def receive() -> Message:
+        nonlocal read
+        if read == chunks:
+            return {"type": "http.disconnect"}
+        read += 1
+        body = PNG_SIGNATURE + bytes(chunk_size - 8) if read == 1 else bytes(chunk_size)
+        return {"type": "http.request", "body": body, "more_body": read < chunks}
+
+    async def send(message: Message) -> None:
+        sent.append(message)
+
+    with TestClient(app) as client:
+        scope: Scope = {
+            "type": "http",
+            "asgi": {"version": "3.0"},
+            "http_version": "1.1",
+            "method": "POST",
+            "scheme": "http",
+            "path": "/embeddings",
+            "raw_path": b"/embeddings",
+            "root_path": "",
+            "query_string": b"variant=S",
+            "headers": [
+                (b"host", b"testserver"),
+                (b"content-type", b"image/png"),
+                (b"transfer-encoding", b"chunked"),
+            ],
+            "client": ("testclient", 50000),
+            "server": ("testserver", 80),
+            "state": client.app_state.copy(),
+        }
+        assert client.portal is not None
+        client.portal.call(app, scope, receive, send)
+
+    assert sent[0]["type"] == "http.response.start"
+    assert sent[0]["status"] == 413
+    # Reading stops once the body is over the limit, not after the whole body
+    assert read <= limit // chunk_size + 2
+    assert embedder.images == []
+
+
+@pytest.mark.parametrize(
+    ("height", "width", "status"),
+    [
+        (63, 10, 200),
+        (64, 10, 200),
+        (10, 64, 200),
+        (65, 10, 422),
+        (10, 65, 422),
+    ],
+)
+@pytest.mark.parametrize(
+    ("extension", "content_type"), [(".png", "image/png"), (".jpg", "image/jpeg")]
+)
+def test_image_side_limit(
+    tmp_path: Path,
+    embedder: FakeEmbedder,
+    height: int,
+    width: int,
+    status: int,
+    extension: str,
+    content_type: str,
+) -> None:
+    settings = Settings(model_directory=tmp_path, max_image_side=64)
+    with TestClient(create_app(settings, embedder)) as client:
+        response = post(client, encode(extension, noise(height, width)), content_type)
+
+    if status == 200:
+        assert response.status_code == 200, response.text
+    else:
+        assert_problem(response, 422, "image-dimensions")
+        assert embedder.images == []
+
+
+def test_default_limits_accept_a_full_hd_image(client: TestClient) -> None:
+    response = post(client, encode(".jpg", np.full((1080, 1920, 3), 128, np.uint8)), "image/jpeg")
+
+    assert response.status_code == 200, response.text
+
+
+# Start
+
+
+def test_app_can_be_built_without_settings_or_weights(monkeypatch: pytest.MonkeyPatch) -> None:
+    # The contract is rendered this way, without starting the service
+    monkeypatch.delenv("BIOMETRIC_MODEL_DIRECTORY", raising=False)
+
+    create_app()
+
+
+def test_service_does_not_start_without_the_model_directory_setting(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("BIOMETRIC_MODEL_DIRECTORY", raising=False)
+
+    with pytest.raises(ValueError), TestClient(create_app()):  # noqa: PT011
+        pass
+
+
+def test_service_does_not_start_without_the_weights(tmp_path: Path) -> None:
+    with (
+        pytest.raises(models.ModelError, match="not found"),
+        TestClient(create_app(Settings(model_directory=tmp_path))),
+    ):
+        pass
+
+
+def test_service_does_not_start_when_a_checksum_differs(tmp_path: Path) -> None:
+    for model in models.DOWNLOADED:
+        (tmp_path / model.filename).write_bytes(b"not the expected weights")
+
+    with (
+        pytest.raises(models.ModelError, match="checksum mismatch"),
+        TestClient(create_app(Settings(model_directory=tmp_path))),
+    ):
+        pass
+
+
+def test_service_reads_its_settings_from_the_environment_at_start(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    loaded: list[tuple[Path, float, float]] = []
+    embedder = FakeEmbedder()
+
+    def load(
+        cls: type[FaceEmbedder],
+        model_directory: Path,
+        *,
+        min_face_size: float,
+        background_ratio: float,
+    ) -> FakeEmbedder:
+        loaded.append((model_directory, min_face_size, background_ratio))
+        return embedder
+
+    monkeypatch.setattr(FaceEmbedder, "load", classmethod(load))
+    monkeypatch.setenv("BIOMETRIC_MODEL_DIRECTORY", str(tmp_path))
+    monkeypatch.setenv("BIOMETRIC_MIN_FACE_SIZE", "42")
+    monkeypatch.setenv("BIOMETRIC_BACKGROUND_FACE_RATIO", "0.3")
+    monkeypatch.setenv("BIOMETRIC_MAX_IMAGE_SIDE", "64")
+    monkeypatch.setenv("BIOMETRIC_MAX_REQUEST_BYTES", str(len(PNG)))
+
+    app = create_app()
+    assert loaded == [], "the models are loaded at start, not when the app is built"
+    with TestClient(app) as client:
+        assert loaded == [(tmp_path, 42, 0.3)]
+        assert post(client).status_code == 200
+        assert_problem(post(client, encode(".png", noise(65, 10))), 422, "image-dimensions")
+        assert_problem(post(client, PNG + b"\0"), 413, "request-too-large")
+
+    assert len(embedder.images) == 1
+
+
+# Concurrency
+
+
+def test_concurrent_requests_never_overlap_in_the_embedder(settings: Settings) -> None:
+    embedder = FakeEmbedder(delay=0.05)
+    with TestClient(create_app(settings, embedder)) as client, ThreadPoolExecutor(8) as pool:
+        responses = list(pool.map(lambda _: post(client), range(8)))
+
+    assert [response.status_code for response in responses] == [200] * 8
+    assert len(embedder.images) == 8
+    assert embedder.peak == 1
+
+
+# No image bytes and no embedding values in logs or error bodies
+
+
+def needles(body: bytes, template: Template) -> list[str]:
+    """Ways in which part of the body or of the embedding could show up in text."""
+    start = len(body) // 2 // 3 * 3  # base64 of the whole body contains this slice's base64
+    part = body[start : start + 24]
+    found = [
+        repr(part)[2:-1],
+        part.hex(),
+        part.hex(" "),
+        base64.b64encode(part).decode(),
+        part.decode("latin-1"),
+    ]
+    for value in template:
+        found += [repr(float(value))[:9], str(value)[:9]]
+    return [needle for needle in found if len(needle) >= 8]
+
+
+def leaks(text: str, body: bytes, template: Template) -> list[str]:
+    return [needle for needle in needles(body, template) if needle in text]
+
+
+@pytest.mark.parametrize(
+    "shown",
+    [
+        lambda body, template: repr(body),
+        lambda body, template: body.hex(),
+        lambda body, template: base64.b64encode(body).decode(),
+        lambda body, template: body.decode("latin-1"),
+        lambda body, template: str(template),
+        lambda body, template: repr(template),
+        lambda body, template: str(template.tolist()),
+        lambda body, template: json.dumps(template.tolist()),
+        lambda body, template: repr(template[-3:].tolist()),
+    ],
+)
+def test_leak_check_finds_bytes_and_values(shown: Callable[[bytes, Template], str]) -> None:
+    template = unit_vector(127, seed=3)
+
+    assert leaks(shown(PNG, template), PNG, template)
+    assert leaks("POST /embeddings?variant=S 422 no-face 0.012 s", PNG, template) == []
+
+
+BAD_TEMPLATE = unit_vector(127, seed=3)
+
+
+@pytest.mark.parametrize(
+    ("content", "content_type", "outcome", "limits"),
+    [
+        pytest.param(PNG, "image/png", None, {}, id="success"),
+        pytest.param(PNG, "image/png", NoFaceError(), {}, id="no-face"),
+        pytest.param(PNG, "image/png", SeveralFacesError(), {}, id="several-faces"),
+        pytest.param(PNG, "image/png", FaceTooSmallError(), {}, id="face-too-small"),
+        pytest.param(PNG, "image/png", None, {"max_image_side": 32}, id="image-dimensions"),
+        pytest.param(PNG, "image/png", None, {"max_request_bytes": 100}, id="request-too-large"),
+        pytest.param(PNG, "text/plain", None, {}, id="unsupported-type"),
+        pytest.param(encode(".bmp", noise()), "image/png", None, {}, id="unsupported-content"),
+        pytest.param(PNG_SIGNATURE + PNG[100:], "image/png", None, {}, id="undecodable"),
+        pytest.param(PNG, "image/png", RuntimeError("unexpected"), {}, id="unexpected-exception"),
+        pytest.param(
+            PNG,
+            "image/png",
+            FaceEmbedding(template=BAD_TEMPLATE, confidence=0.9),
+            {},
+            id="unexpected-exception-with-the-values-in-its-message",
+        ),
+    ],
+)
+def test_neither_logs_nor_errors_contain_the_image_or_the_embedding(
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+    capfd: pytest.CaptureFixture[str],
+    content: bytes,
+    content_type: str,
+    outcome: FaceEmbedding | Exception | None,
+    limits: dict[str, int],
+) -> None:
+    caplog.set_level(logging.DEBUG)
+    embedder = FakeEmbedder(outcome)
+    template = (
+        embedder.outcome.template if isinstance(embedder.outcome, FaceEmbedding) else TEMPLATE
+    )
+    server = ServerLog(create_app(Settings(model_directory=tmp_path, **limits), embedder))
+
+    with TestClient(server, raise_server_exceptions=False) as client:
+        response = post(client, content, content_type)
+
+    captured = capfd.readouterr()
+    logs = caplog.text + captured.out + captured.err + "".join(server.entries)
+    assert leaks(logs, content, template) == []
+    if response.status_code == 200:
+        assert leaks(response.text, content, np.zeros(0, dtype=np.float32)) == []
+    else:
+        assert response.headers["content-type"].split(";")[0] == MEDIA_TYPE
+        assert leaks(response.text, content, template) == []
