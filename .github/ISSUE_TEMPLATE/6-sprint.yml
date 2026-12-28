@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        A sprint issue is not a ticket: no `area:` or `type:` label and no size. Set its **Sprint** field on the project board, so the goal shows on the board during the sprint. How sprints work: [CONTRIBUTING.md](https://github.com/Piotr-Gajewski/face-access-system/blob/main/CONTRIBUTING.md#sprints).
+        A sprint issue is not a ticket: no `area:`, `type:` or `risk:` label and no size. Set its **Sprint** field on the project board, so the goal shows on the board during the sprint. How sprints work: [CONTRIBUTING.md](https://github.com/Piotr-Gajewski/face-access-system/blob/main/CONTRIBUTING.md#sprints).
 
         This repository is public: **no thesis text, drafts or supervisor comments** here.
   - type: input

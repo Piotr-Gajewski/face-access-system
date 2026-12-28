@@ -4,7 +4,7 @@ labels: ["type: chore"]
 body:
   - type: markdown
     attributes:
-      value: "Add one **area** label after creating the issue (usually `area: infra` or `area: docs`)."
+      value: "Add one **area** label (usually `area: infra` or `area: docs`) and one [**risk**](https://github.com/Piotr-Gajewski/face-access-system/blob/main/CONTRIBUTING.md#risk) label after creating the issue."
   - type: textarea
     id: what
     attributes:

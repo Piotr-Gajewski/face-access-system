@@ -4,7 +4,7 @@ labels: ["type: feature"]
 body:
   - type: markdown
     attributes:
-      value: "Add one **area** label (backend, ml, device, web, infra, docs, research) after creating the issue."
+      value: "Add one **area** label (backend, ml, device, web, infra, docs, research) and one [**risk**](https://github.com/Piotr-Gajewski/face-access-system/blob/main/CONTRIBUTING.md#risk) label after creating the issue."
   - type: textarea
     id: goal
     attributes:

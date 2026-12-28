@@ -38,9 +38,13 @@ LABELS=(
   "type: bug|D73A4A|Something does not work"
   "type: chore|EDEDED|Maintenance, configuration, refactoring"
   "type: spike|F9D0C4|Time-boxed research or proof of concept"
+  # What a mistake in the ticket can break, not how long it takes (CONTRIBUTING.md, "Risk").
+  "risk: low|C2E0C6|A mistake does not change how the system behaves (docs, thesis tasks)"
+  "risk: medium|D4A72C|Changes code, CI or configuration outside the high-risk areas"
+  "risk: high|CF222E|Results, service contract, access decisions, biometric data, workflows with secrets"
   "security|000000|Security-relevant change"
   "blocked|E99695|Waiting for something outside the ticket"
-  # A sprint issue is not a ticket, so it has this label instead of an area: and a type: label.
+  # A sprint issue is not a ticket, so it has this label instead of area:, type: and risk: labels.
   "sprint|0052CC|Sprint goal, plan, review and retrospective (not a ticket)"
   # Added to a pull request by the owner to request another AI review; the workflow removes them.
   "ai-review|7057FF|Request another AI review (.github/workflows/ai-review.yml)"
@@ -84,7 +88,8 @@ Planning board for a master'\''s thesis project: a spoof-resistant face recognit
 - **One ticket = one branch = one pull request** with `Closes #N`; merged (squash) only after CI passes.
 - **Columns:** Backlog → Ready → In Progress → In review → Done. A ticket becomes *Ready* only when it meets the [Definition of Ready](https://github.com/Piotr-Gajewski/face-access-system/blob/main/CONTRIBUTING.md#definition-of-ready).
 - **Size** instead of story points: S (up to a day), M (2–3 days), L (about a week – material to split).
-- **Labels:** one `area:` and one `type:` per ticket; milestones are project phases with a gate.
+- **Labels:** one `area:`, one `type:` and one `risk:` per ticket; milestones are project phases with a gate.
+- **Risk** says what a mistake can break, not how long the work takes; it decides how deep the review goes and who writes the tests ([Risk](https://github.com/Piotr-Gajewski/face-access-system/blob/main/CONTRIBUTING.md#risk)).
 - **Rules in full:** [CONTRIBUTING.md](https://github.com/Piotr-Gajewski/face-access-system/blob/main/CONTRIBUTING.md), with the [Definition of Done](https://github.com/Piotr-Gajewski/face-access-system/blob/main/CONTRIBUTING.md#definition-of-done).'
 
 # GitHub Actions: actions must be pinned to a full commit SHA; the workflow token is read-only

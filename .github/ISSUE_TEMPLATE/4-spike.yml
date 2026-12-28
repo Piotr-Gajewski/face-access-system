@@ -2,6 +2,9 @@ name: Spike
 description: Time-boxed research or proof of concept that ends with a decision.
 labels: ["type: spike"]
 body:
+  - type: markdown
+    attributes:
+      value: "Add one **area** and one [**risk**](https://github.com/Piotr-Gajewski/face-access-system/blob/main/CONTRIBUTING.md#risk) label after creating the issue."
   - type: textarea
     id: question
     attributes:
