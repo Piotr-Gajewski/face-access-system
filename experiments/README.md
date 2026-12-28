@@ -7,10 +7,11 @@ Only definitions, analysis code and aggregated results belong here. Datasets, re
 | | |
 |---|---|
 | Technology | Python 3.12, NumPy; later MLflow |
-| Status | First experiment done; attack experiments planned |
+| Status | Two experiments done; attack experiments planned |
 
 | Experiment | Question | Result |
 |---|---|---|
 | [LFW baseline](lfw-baseline.md) | How well do K and S tell people apart without attacks? | EER 34.7% for K, 1.2% for S |
+| [YuNet threshold](yunet-threshold.md) | Which score threshold should the detector of S use? | 0.8 instead of 0.9: no LFW image without a face, EER of S 0.80% with missing faces as rejections (2.87% at 0.9) |
 
 The package `face_experiments` (`src/`) is a member of the uv workspace and imports [`face-analysis`](../libs/face-analysis/README.md), so it measures the code that the system runs. Commands: [AGENTS.md](AGENTS.md). Tests use synthetic data only; CI never downloads a dataset.

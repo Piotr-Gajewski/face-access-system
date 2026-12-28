@@ -63,11 +63,13 @@ class HaarDetector:
 class YuNetDetector:
     """YuNet neural detector; also returns five landmarks, which SFace needs for alignment.
 
-    The thresholds are the defaults of OpenCV's ``FaceDetectorYN``.
+    The score threshold of 0.8 was chosen on the development view of LFW, instead of OpenCV's
+    default of 0.9 (experiments/yunet-threshold.md). The non-maximum suppression threshold is the
+    default of OpenCV's ``FaceDetectorYN``.
     """
 
     def __init__(
-        self, model_directory: Path, *, score_threshold: float = 0.9, nms_threshold: float = 0.3
+        self, model_directory: Path, *, score_threshold: float = 0.8, nms_threshold: float = 0.3
     ) -> None:
         content = np.frombuffer(load_verified(YUNET, model_directory), dtype=np.uint8)
         self._detector = cv2.FaceDetectorYN.create(
