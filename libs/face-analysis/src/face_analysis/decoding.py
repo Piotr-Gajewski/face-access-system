@@ -39,7 +39,8 @@ def decode_image(content: bytes, *, max_side: int) -> BgrImage:
     The format is recognised by the first bytes. The width and height are read from the header
     before any pixel is decoded, so a small file cannot unpack into a huge image. An image with a
     side longer than ``max_side`` pixels raises ``ImageDimensionsError``; one of exactly
-    ``max_side`` is accepted.
+    ``max_side`` is accepted. The EXIF orientation is applied, as in ``cv2.imread``,
+    which the experiments use.
     """
     _check_dimensions(*_dimensions(content), max_side)
     try:
