@@ -455,17 +455,19 @@ if [[ -z "$EXTRA" ]]; then ok "No extra labels"; else bad "Extra labels: $EXTRA"
 
 # ----------------------------------------------------------------------
 step "3. Milestones"
+# No `grep -q` at the end of a pipe: it exits at the first match, the command before it can get
+# SIGPIPE, and with pipefail a present item would count as missing.
 MS=$(gh api "repos/$REPO/milestones?state=all&per_page=100")
 for line in "${MILESTONES[@]}"; do
   IFS='|' read -r t d <<<"$line"
-  if ! jq -r '.[].title' <<<"$MS" | norm | grep -qxF "$(norm <<<"$t")"; then
+  if ! jq -r '.[].title' <<<"$MS" | norm | grep -xF "$(norm <<<"$t")" >/dev/null; then
     apply && gh api "repos/$REPO/milestones" -f title="$t" -f description="$d" --silent
   fi
 done
 MS=$(gh api "repos/$REPO/milestones?state=all&per_page=100")
 for line in "${MILESTONES[@]}"; do
   IFS='|' read -r t d <<<"$line"
-  if jq -r '.[].title' <<<"$MS" | norm | grep -qxF "$(norm <<<"$t")"; then ok "$t"; else bad "$t (missing)"; fi
+  if jq -r '.[].title' <<<"$MS" | norm | grep -xF "$(norm <<<"$t")" >/dev/null; then ok "$t"; else bad "$t (missing)"; fi
 done
 
 # ----------------------------------------------------------------------
@@ -597,7 +599,7 @@ else
   check_eq "$(jq -r .public <<<"$P")" "$PROJECT_PUBLIC" "Board is public: $PROJECT_PUBLIC"
   if [[ "$(jq -r .shortDescription <<<"$P")" == "$PROJECT_DESC" ]]; then ok "Board description"; else bad "Board description"; fi
   if [[ "$(jq -r .readme <<<"$P")" == "$PROJECT_README" ]]; then ok "Board README"; else bad "Board README"; fi
-  if jq -r '.repositories.nodes[].nameWithOwner' <<<"$P" | grep -qxF "$REPO"; then ok "Linked to $REPO"; else bad "Not linked to $REPO"; fi
+  if jq -r '.repositories.nodes[].nameWithOwner' <<<"$P" | grep -xF "$REPO" >/dev/null; then ok "Linked to $REPO"; else bad "Not linked to $REPO"; fi
   # only open issues count (closed ones stay on the board too, so they must not be added)
   OPEN_URLS=$(gh issue list --repo "$REPO" --state open --limit 200 --json url --jq '.[].url' | sort)
   OPEN=$(sed '/^$/d' <<<"$OPEN_URLS" | wc -l)
