@@ -12,7 +12,7 @@ One ticket = one branch = one pull request. Nothing is pushed directly to `main`
 
 1. **Pick a ticket** that is *Ready* on the [project board](https://github.com/users/Piotr-Gajewski/projects/2) and whose dependencies are closed. Move it to *In Progress*.
 2. **Create a branch** linked to the issue: `gh issue develop <number> --checkout`.
-3. **Make small commits** in the [Conventional Commits](#commits) format. Tests are written together with the code.
+3. **Make small commits** in the [Conventional Commits](#commits) format. Tests are written together with the code, except for [high-risk tickets](#risk).
 4. **Open a draft pull request** with `Closes #<number>` in the description. Say what changed, why, and how it was tested.
 5. **Review:** the author reads every changed file, the required checks `ci` and `pr-title` pass ([Continuous integration](#continuous-integration)) and all review threads are resolved. When the pull request is ready for review, an [AI reviewer](#ai-review) comments on it; its findings are advice.
 6. **Squash merge:** only the repository owner merges. The branch is deleted automatically.
@@ -168,8 +168,22 @@ To release a version other than the computed one, add a `Release-As: X.Y.Z` foot
 
 ## Tickets
 
-- Each ticket has one `area:` and one `type:` label and a size: **S** (up to one day), **M** (2–3 days) or **L** (about a week). An L ticket may wait in the backlog as material to split; only its smaller parts become *Ready*.
+- Each ticket has one `area:`, one `type:` and one [`risk:`](#risk) label and a size: **S** (up to one day), **M** (2–3 days) or **L** (about a week). An L ticket may wait in the backlog as material to split; only its smaller parts become *Ready*.
 - A **spike** answers a question within a time box set in advance. Its result is a comment on the issue, not production code. When the time is up, it ends, even without a full answer.
+
+### Risk
+
+Size says how long a ticket takes; risk says how much damage a mistake in it can do. One changed line in a metric can change a result.
+
+| Label | Use for |
+|---|---|
+| `risk: high` | metrics and code that produces results, the biometric-service contract, access decisions, biometric data, workflows with secrets |
+| `risk: medium` | any other change to code, CI or configuration |
+| `risk: low` | changes that do not affect how the system behaves: documentation, thesis tasks |
+
+- A ticket that fits more than one level gets the highest.
+- **High risk:** the tests are written from the acceptance criteria, in a separate agent session that has not seen the implementation. A session that writes both repeats its own wrong assumptions in the tests.
+- Risk decides how deep the review goes, not whether there is one: the author reads every changed file at every level.
 
 ### Sprints
 
@@ -180,7 +194,7 @@ Work is planned in two-week sprints that start on a Monday. Each sprint has one 
 3. **Review (last day):** each unfinished ticket moves to the next sprint or back to the backlog, with one sentence why on the ticket. Fill in the review in the sprint issue (what was done, what was not and why, what can be shown) and the retrospective (what went well, what went badly, what to change), then close it.
 4. **Release:** when `main` has changes since the last release, merge the release pull request ([Releases](#releases)).
 
-A sprint issue is not a ticket: it has only the `sprint` label, no `area:` or `type:` label and no size, and the Definition of Ready and Done do not apply to it. Like every issue here, it contains no thesis text.
+A sprint issue is not a ticket: it has only the `sprint` label, no `area:`, `type:` or `risk:` label and no size, and the Definition of Ready and Done do not apply to it. Like every issue here, it contains no thesis text.
 
 ### Definition of Ready
 
@@ -190,7 +204,7 @@ A ticket can enter a sprint when:
 - [ ] the acceptance criteria are specific and can be checked
 - [ ] the size is S or M (an L ticket has been split)
 - [ ] dependencies and blockers are known
-- [ ] it has an `area:` and a `type:` label
+- [ ] it has an `area:`, a `type:` and a [`risk:`](#risk) label
 
 Acceptance criteria may be added, changed or removed during the work, but always with a comment on the issue that says why.
 

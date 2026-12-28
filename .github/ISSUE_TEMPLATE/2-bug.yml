@@ -4,7 +4,7 @@ labels: ["type: bug"]
 body:
   - type: markdown
     attributes:
-      value: "Add one **area** label after creating the issue. **Never paste face images, recordings, tokens or secrets.** If the bug is a security vulnerability, use a private security advisory instead."
+      value: "Add one **area** and one [**risk**](https://github.com/Piotr-Gajewski/face-access-system/blob/main/CONTRIBUTING.md#risk) label after creating the issue. **Never paste face images, recordings, tokens or secrets.** If the bug is a security vulnerability, use a private security advisory instead."
   - type: textarea
     id: actual
     attributes:

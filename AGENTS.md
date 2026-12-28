@@ -2,7 +2,7 @@
 
 Research platform that measures how well layered defences protect face recognition access control against presentation and injection attacks. It is the code of a master's thesis and a public repository. Overview, architecture and planned technologies: [README.md](README.md).
 
-How work is done (branches, commits, pull requests, Definition of Ready and Done): [CONTRIBUTING.md](CONTRIBUTING.md). Follow it; this file adds only what agents need on top.
+How work is done is in [CONTRIBUTING.md](CONTRIBUTING.md); follow it. Everything in the repository is in English. This file adds only what agents need on top. Read the section you need, not the whole file: [Workflow](CONTRIBUTING.md#workflow) and [Commits](CONTRIBUTING.md#commits) before the first commit, [Releases](CONTRIBUTING.md#releases) before touching a release, [Tickets](CONTRIBUTING.md#tickets) for risk levels and the Definition of Ready and Done.
 
 ## Never commit
 
@@ -60,11 +60,11 @@ Commands of the service itself (image, smoke test, OpenAPI contract): [services/
 
 Checks and scripts:
 
-- `pre-commit run --all-files` runs all checks, including ShellCheck on shell scripts and actionlint and zizmor on workflows ([CONTRIBUTING.md](CONTRIBUTING.md#local-checks)). Never commit with `--no-verify`. New files are checked only after `git add`.
-- CI runs the same hooks, a gitleaks scan of the whole history and the script tests (`bash scripts/tests/check-pr-title.test.sh`, `bash scripts/tests/format-ai-review.test.sh`, `bash scripts/tests/lock-changes.test.sh`). The required checks are `ci` and `pr-title` ([CONTRIBUTING.md](CONTRIBUTING.md#continuous-integration)). A new CI job goes into `needs` of `ci`. The SonarQube Cloud quality gate is required through `ci` ([CONTRIBUTING.md](CONTRIBUTING.md#code-quality)). Pin every action to a full commit SHA with the version in a comment.
-- The AI review ([CONTRIBUTING.md](CONTRIBUTING.md#ai-review)) comments on a pull request when it becomes ready for review. It is advice for the owner and never a required check. Do not make your work depend on it, and do not change its instructions to get a different verdict on your own change.
-- Pull request titles follow Conventional Commits; the `pr-title` check rejects others ([CONTRIBUTING.md](CONTRIBUTING.md#commits)). release-please builds versions and `CHANGELOG.md` from them ([CONTRIBUTING.md](CONTRIBUTING.md#releases)); never edit its release pull request by hand.
+- `pre-commit run --all-files` runs all [local checks](CONTRIBUTING.md#local-checks). Never commit with `--no-verify`. New files are checked only after `git add`.
+- `bash scripts/tests/<name>.test.sh` runs one script test; run the matching one after changing a script.
 - `bash scripts/github-setup.sh --check` verifies the GitHub configuration and changes nothing. Never run it without `--check` unless the owner asks: it changes live GitHub settings.
+- Before changing a workflow, read [Continuous integration](CONTRIBUTING.md#continuous-integration) and the section of the tool it runs.
+- Do not make your work depend on the [AI review](CONTRIBUTING.md#ai-review), and do not change its instructions to get a different verdict on your own change.
 
 When you add a component, replace the first paragraph of this section with its commands in the same pull request, and list only commands you have run successfully. Commands for one component go into an `AGENTS.md` in its directory, next to a `CLAUDE.md` that imports it.
 
@@ -73,9 +73,8 @@ When you add a component, replace the first paragraph of this section with its c
 
 ## Working rules
 
-- Write code, comments, commits, pull requests and documentation in English.
-- Do only what the ticket asks. Report other problems you notice instead of fixing them.
-- Write tests together with the code. Cover invalid input and failures, not only the happy path.
+- Report problems outside the ticket instead of fixing them.
+- Tests cover invalid input and failures, not only the happy path. If the ticket is `risk: high`, do not write its tests in the session that writes the code ([Risk](CONTRIBUTING.md#risk)).
 - Never disable a check or weaken a test to make CI pass.
 - Update documentation in the same pull request as the behaviour it describes.
 - Ask before adding a dependency, a tool or a service.

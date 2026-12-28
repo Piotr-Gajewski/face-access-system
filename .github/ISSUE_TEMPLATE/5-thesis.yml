@@ -1,6 +1,6 @@
 name: Thesis task
 description: Writing or preparing the thesis. The text itself lives in the private repository.
-labels: ["area: thesis", "type: feature"]
+labels: ["area: thesis", "type: feature", "risk: low"]
 body:
   - type: markdown
     attributes:

@@ -18,12 +18,14 @@ One part that needs permission blocks the whole chain, and `cd` persists, so
   (`--comments` prints nothing when there are no comments)
 - The same for every issue it depends on. Judge by issue state, not the board.
 - `git fetch`, then `git status -sb`
+- The Definition of Ready, only this section of the 25 KB file:
+  `sed -n '/^### Definition of Ready/,/^### Definition of Done/p' CONTRIBUTING.md`
 
 ## 2. Check
 
 Report each result, also when it is fine:
 
-- every item of the [Definition of Ready](../../../CONTRIBUTING.md#definition-of-ready)
+- every item of the Definition of Ready
 - dependencies are closed
 - on `main`, clean, level with `origin/main`
 
@@ -33,10 +35,15 @@ unless the user asks for a plan anyway; then mark what it assumes.
 
 If only the working tree is the problem, say so and continue.
 
+If only the `risk:` label is missing, read the levels with
+`sed -n '/^### Risk/,/^### Sprints/p' CONTRIBUTING.md`, propose one with a
+reason and continue. Do not add the label before the owner agrees.
+
 ## 3. Plan
 
 - files to create or change
 - how each acceptance criterion will be verified
+- for `risk: high`: which tests a separate session writes, from which criteria
 - out of scope
 - questions, each with a recommendation
 
