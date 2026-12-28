@@ -67,7 +67,7 @@ The first run downloads the hook tools into `~/.cache/pre-commit` and takes a fe
 | `pre-commit` | `pre-commit run --all-files`: the same hooks and versions as on your machine. |
 | `gitleaks (history)` | Scans every commit for secrets. The pre-commit hook sees only staged changes, and the commits of a pull request stay on GitHub after a squash merge. |
 | `script tests` | Tests of the repository scripts, such as the pull request title check and the AI review formatter and package list. |
-| `biometric-service` | The Python workspace: installs it from `uv.lock`, runs mypy and the tests with coverage, builds the image of biometric-service and smoke tests it (starts without a GPU, runs as a non-root user, answers `/health`). |
+| `biometric-service` | The Python workspace: installs it from `uv.lock`, runs mypy and the tests with coverage, builds the image of biometric-service and smoke tests it (starts without a GPU, runs as a non-root user, answers `/health`, analyses generated images with the real weights). |
 | `sonarqube` | Sends the code and the coverage report to SonarQube Cloud and waits for the quality gate ([Code quality](#code-quality)). |
 | `ci` | Always runs and fails if a job in its `needs` failed or was cancelled. |
 

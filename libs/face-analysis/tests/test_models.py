@@ -74,7 +74,7 @@ def test_haar_cascade_that_opencv_cannot_read_is_rejected(
         models.load_haar_frontal_face()
 
 
-def test_download_fetches_each_downloaded_model_into_the_directory(
+def test_download_fetches_each_model_and_its_licence_into_the_directory(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     fetched: list[tuple[str, str, Path]] = []
@@ -82,11 +82,31 @@ def test_download_fetches_each_downloaded_model_into_the_directory(
 
     models.main(["download", str(tmp_path)])
 
-    assert fetched == [
-        (models.YUNET.url, models.YUNET.sha256, tmp_path / models.YUNET.filename),
-        (models.SFACE.url, models.SFACE.sha256, tmp_path / models.SFACE.filename),
-    ]
-    assert models.SFACE.sha256 in capsys.readouterr().out
+    yunet_licence, sface_licence = models.YUNET.licence_file, models.SFACE.licence_file
+    assert yunet_licence is not None
+    assert sface_licence is not None
+    # The order of the downloads is not part of the contract
+    assert sorted(fetched) == sorted(
+        [
+            (models.YUNET.url, models.YUNET.sha256, tmp_path / models.YUNET.filename),
+            (yunet_licence.url, yunet_licence.sha256, tmp_path / yunet_licence.filename),
+            (models.SFACE.url, models.SFACE.sha256, tmp_path / models.SFACE.filename),
+            (sface_licence.url, sface_licence.sha256, tmp_path / sface_licence.filename),
+        ]
+    )
+    assert capsys.readouterr().out == (
+        f"{models.YUNET.filename}: {models.YUNET.sha256}\n"
+        f"{models.SFACE.filename}: {models.SFACE.sha256}\n"
+    )
+
+
+def test_every_downloaded_model_has_a_licence_file_with_its_own_name() -> None:
+    filenames = set()
+    for model in models.DOWNLOADED:
+        assert model.licence_file is not None, model.name
+        filenames.add(model.licence_file.filename)
+    assert len(filenames) == len(models.DOWNLOADED)
+    assert filenames.isdisjoint(model.filename for model in models.MODELS)
 
 
 def test_download_needs_a_directory() -> None:
@@ -96,5 +116,7 @@ def test_download_needs_a_directory() -> None:
 
 def test_every_source_is_pinned_and_served_over_https() -> None:
     for model in models.MODELS:
-        assert model.url.startswith("https://")
-        assert re.search(r"/[0-9a-f]{40}/", model.url), model.name
+        urls = [model.url] + ([model.licence_file.url] if model.licence_file else [])
+        for url in urls:
+            assert url.startswith("https://"), url
+            assert re.search(r"/[0-9a-f]{40}/", url), url
