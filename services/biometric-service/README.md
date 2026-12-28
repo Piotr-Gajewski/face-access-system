@@ -12,7 +12,7 @@ The variant is chosen per request. Every response names the model and its versio
 | | |
 |---|---|
 | Technology | Python 3.12, FastAPI, ONNX Runtime (GPU and CPU images), MediaPipe for the challenge |
-| Status | Skeleton: `GET /health`, CPU image, quality checks in CI; no analysis endpoints yet |
+| Status | Variant S: `POST /embeddings`; `GET /health`; CPU image with the weights. K, P and W are planned |
 
 ## Structure
 
@@ -20,18 +20,41 @@ The service is an HTTP layer only. The analysis code is the [`face-analysis`](..
 
 | Path | Content |
 |---|---|
-| `src/biometric_service/app.py` | FastAPI application (`create_app`) |
+| `src/biometric_service/app.py` | FastAPI application (`create_app`) and its endpoints |
+| `src/biometric_service/settings.py` | Settings from environment variables |
+| `src/biometric_service/problems.py` | Errors as Problem Details (RFC 9457) |
 | `openapi.json` | API contract with access-service; a test fails when it differs from the code |
-| `Dockerfile` | CPU image: two stages, base images pinned by digest, runs as user 10001 |
-| `scripts/smoke-test-image.sh` | Starts the image without a GPU and checks the user and `/health` |
+| `Dockerfile` | CPU image: two stages, base images pinned by digest, YuNet and SFace weights with their licences, runs as user 10001 |
+| `scripts/smoke-test-image.sh` | Starts the image without a GPU and checks the user, `/health` and the analysis of two generated images |
+
+## Face embedding
+
+`POST /embeddings?variant=S` takes the bytes of one JPEG or PNG image as the request body and returns the SFace embedding of the main face, the detection confidence, and the name and version of both models. The full contract is [`openapi.json`](openapi.json).
+
+- **Which face.** The main face is the largest one, by the shorter side of its box. Much smaller faces are background and are ignored. Another face of similar size is an error, because choosing one would be a guess.
+- **Errors** are Problem Details (RFC 9457). `type` is `urn:face-access-system:biometric-service:` plus `no-face`, `several-faces`, `face-too-small`, `image-dimensions`, `undecodable-image`, `unsupported-image`, `request-too-large` or `invalid-request`; other errors have `about:blank`. No error repeats anything from the request.
+- **Privacy.** The image stays in memory, nothing is written to disk, and logs contain neither image bytes nor embedding values.
+- **One at a time.** The models are used under a lock, so requests wait for each other (a model pool: #119).
+
+## Settings
+
+| Environment variable | Default | Meaning |
+|---|---|---|
+| `BIOMETRIC_MODEL_DIRECTORY` | required; `/app/models` in the image | directory with the YuNet and SFace weights |
+| `BIOMETRIC_MAX_REQUEST_BYTES` | 5242880 (5 MiB) | largest request body |
+| `BIOMETRIC_MAX_IMAGE_SIDE` | 1920 | longest side of the image, in pixels |
+| `BIOMETRIC_MIN_FACE_SIZE` | 60 | shorter side of the face box, in pixels of the image that was sent |
+| `BIOMETRIC_BACKGROUND_FACE_RATIO` | 0.5 | faces smaller than this part of the main face are ignored |
+
+The limits are working values, not results of a measurement. The service does not start when a setting is invalid, or a model is missing or has another checksum.
 
 ## Run
 
-From the repository root:
+From the repository root, after [downloading the weights](../../docs/models/README.md#download-and-verify-the-weights):
 
 ```sh
 uv sync --locked --all-packages
-uv run uvicorn biometric_service.app:create_app --factory --port 8000
+BIOMETRIC_MODEL_DIRECTORY=~/data/models uv run uvicorn biometric_service.app:create_app --factory --port 8000
 curl http://127.0.0.1:8000/health   # {"status":"ok"}
 ```
 

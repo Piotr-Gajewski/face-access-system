@@ -4,21 +4,42 @@ Run it with ``uvicorn biometric_service.app:create_app --factory``. The settings
 variables (``settings.py``); ``BIOMETRIC_MODEL_DIRECTORY`` is required.
 """
 
+import asyncio
+import logging
+import os
+import traceback
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from http import HTTPStatus
 from importlib.metadata import version
 from typing import Annotated, Any, Literal, Protocol
 
-from fastapi import FastAPI, Query, Request
+from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, ConfigDict, Field
 
-from biometric_service.problems import MEDIA_TYPE, Problem
+from biometric_service.problems import MEDIA_TYPE, Problem, ProblemError, add_problem_handlers
 from biometric_service.settings import Settings
-from face_analysis.embedding import FaceEmbedding
+from face_analysis.decoding import (
+    ImageDimensionsError,
+    UndecodableImageError,
+    UnsupportedImageError,
+    decode_image,
+)
+from face_analysis.embedding import (
+    FaceEmbedder,
+    FaceEmbedding,
+    FaceTooSmallError,
+    NoFaceError,
+    SeveralFacesError,
+)
 from face_analysis.images import BgrImage
+from face_analysis.models import SFACE, YUNET, Model
 
 EMBEDDING_SIZE = 128
 IMAGE_TYPES = ("image/jpeg", "image/png")
+
+logger = logging.getLogger(__name__)
 
 
 class Health(BaseModel):
@@ -41,7 +62,7 @@ class ModelVersion(BaseModel):
 class Detection(BaseModel):
     """How the face was found."""
 
-    model_config = ConfigDict(frozen=True, extra="forbid")
+    model_config = ConfigDict(frozen=True, extra="forbid", hide_input_in_errors=True)
 
     confidence: float = Field(ge=0, le=1, description="Score of the detector for this face.")
     model: ModelVersion
@@ -58,7 +79,8 @@ class Recognition(BaseModel):
 class Embedding(BaseModel):
     """The embedding of the main face. Compare embeddings of one model by cosine distance."""
 
-    model_config = ConfigDict(frozen=True, extra="forbid")
+    # A validation error would otherwise print a part of the vector
+    model_config = ConfigDict(frozen=True, extra="forbid", hide_input_in_errors=True)
 
     embedding: list[float] = Field(
         min_length=EMBEDDING_SIZE,
@@ -128,6 +150,15 @@ def create_app(settings: Settings | None = None, embedder: Embedder | None = Non
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        loaded = settings or Settings.from_environment(os.environ)
+        app.state.settings = loaded
+        app.state.embedder = embedder or FaceEmbedder.load(
+            loaded.model_directory,
+            min_face_size=loaded.min_face_size,
+            background_ratio=loaded.background_face_ratio,
+        )
+        # Held on the event loop, so waiting requests do not take threads from /health
+        app.state.lock = asyncio.Lock()
         yield
 
     app = BiometricApp(
@@ -139,6 +170,7 @@ def create_app(settings: Settings | None = None, embedder: Embedder | None = Non
         openapi_url=None,
         lifespan=lifespan,
     )
+    add_problem_handlers(app)
 
     # operationId becomes the method name in clients generated from the contract
     @app.get("/health", tags=["health"], operation_id="getHealth")
@@ -172,6 +204,87 @@ def create_app(settings: Settings | None = None, embedder: Embedder | None = Non
 
         The image is processed in memory and not kept.
         """
-        raise NotImplementedError
+        limits: Settings = app.state.settings
+        _require_image_type(request)
+        content = await _read_body(request, limits.max_request_bytes)
+        # Decoding is under the lock too, so waiting requests hold only the compressed image
+        async with app.state.lock:
+            result = await run_in_threadpool(
+                _analyse, app.state.embedder, content, limits.max_image_side
+            )
+        return Embedding(
+            embedding=result.template.tolist(),
+            detection=Detection(confidence=result.confidence, model=_model_version(YUNET)),
+            recognition=Recognition(model=_model_version(SFACE)),
+        )
 
     return app
+
+
+def _model_version(model: Model) -> ModelVersion:
+    return ModelVersion(name=model.name, version=model.version)
+
+
+def _require_image_type(request: Request) -> None:
+    media_type = request.headers.get("content-type", "").split(";")[0].strip().lower()
+    if media_type not in IMAGE_TYPES:
+        raise _unsupported(f"the content type must be one of: {', '.join(IMAGE_TYPES)}")
+
+
+async def _read_body(request: Request, limit: int) -> bytes:
+    """Read the body into memory and stop as soon as it is over the limit."""
+    too_large = ProblemError(
+        HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
+        "request-too-large",
+        "Request too large",
+        f"the limit is {limit} bytes",
+    )
+    declared = request.headers.get("content-length", "")
+    if declared.isdecimal() and int(declared) > limit:
+        raise too_large
+    # The header may be absent, so the bytes are counted as well
+    body = bytearray()
+    async for chunk in request.stream():
+        if len(body) + len(chunk) > limit:
+            raise too_large
+        body += chunk
+    return bytes(body)
+
+
+def _unsupported(detail: str) -> ProblemError:
+    return ProblemError(
+        HTTPStatus.UNSUPPORTED_MEDIA_TYPE, "unsupported-image", "Unsupported image", detail
+    )
+
+
+def _unprocessable(name: str, title: str, error: Exception) -> ProblemError:
+    return ProblemError(HTTPStatus.UNPROCESSABLE_ENTITY, name, title, str(error))
+
+
+def _analyse(embedder: Embedder, content: bytes, max_side: int) -> FaceEmbedding:
+    """Decode and embed; translate the errors of face-analysis into Problem Details."""
+    try:
+        return embedder.embed(decode_image(content, max_side=max_side))
+    except UnsupportedImageError as error:
+        raise _unsupported(str(error)) from None
+    except UndecodableImageError as error:
+        raise ProblemError(
+            HTTPStatus.BAD_REQUEST, "undecodable-image", "Undecodable image", str(error)
+        ) from None
+    except ImageDimensionsError as error:
+        raise _unprocessable("image-dimensions", "Image too large", error) from None
+    except NoFaceError as error:
+        raise _unprocessable("no-face", "No face", error) from None
+    except SeveralFacesError as error:
+        raise _unprocessable("several-faces", "Several faces", error) from None
+    except FaceTooSmallError as error:
+        raise _unprocessable("face-too-small", "Face too small", error) from None
+    except Exception as error:  # noqa: BLE001 - whatever it is, its message must not be logged
+        # The place and the kind of error, but not its message, which might hold biometric data
+        frames = traceback.extract_tb(error.__traceback__)
+        logger.error(
+            "analysis failed with %s at %s",
+            type(error).__name__,
+            " > ".join(f"{frame.filename}:{frame.lineno}" for frame in frames),
+        )
+        raise HTTPException(HTTPStatus.INTERNAL_SERVER_ERROR) from None

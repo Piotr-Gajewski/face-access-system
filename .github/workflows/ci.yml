@@ -151,7 +151,7 @@ jobs:
       - name: Build the image
         run: docker build --file services/biometric-service/Dockerfile --tag biometric-service:ci .
 
-      # Starts without a GPU, runs as a non-root user and answers /health.
+      # Starts without a GPU, runs as a non-root user, answers /health and analyses generated images.
       - name: Smoke test the image
         run: bash services/biometric-service/scripts/smoke-test-image.sh biometric-service:ci
 

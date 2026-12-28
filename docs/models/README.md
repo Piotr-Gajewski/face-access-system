@@ -29,7 +29,7 @@ This is the only way to get the weights; other documents link here. From the rep
 uv run python -m face_analysis.models download ~/data/models
 ```
 
-It downloads YuNet and SFace from their pinned sources over HTTPS, keeps a file only when its SHA-256 matches the registry, and prints the checksums. A file that is already there is verified instead of downloaded again; a file with other content is an error and stays as it is, so look at it before deleting it. Keep the weights outside the repository: `~/data/models` is what the experiments use.
+It downloads YuNet and SFace with their licence texts from their pinned sources over HTTPS, keeps a file only when its SHA-256 matches the registry, and prints the checksums. A file that is already there is verified instead of downloaded again; a file with other content is an error and stays as it is, so look at it before deleting it. Keep the weights outside the repository: `~/data/models` is what the experiments use.
 
 The same command runs in the build of the biometric-service image, with the virtual environment of the image (D102, #27). The [LFW baseline](../../experiments/lfw-baseline.md#running-it) calls it in its `prepare` step.
 

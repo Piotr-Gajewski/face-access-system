@@ -28,4 +28,11 @@ class Settings(BaseModel):
     @classmethod
     def from_environment(cls, environment: Mapping[str, str]) -> Self:
         """Read the settings; raise ``ValueError`` if one is missing or invalid."""
-        raise NotImplementedError
+        names = {field: f"BIOMETRIC_{field.upper()}" for field in cls.model_fields}
+        # An empty variable counts as missing: an empty path would be the working directory
+        values = {
+            field: environment[name] for field, name in names.items() if environment.get(name)
+        }
+        if "model_directory" not in values:
+            raise ValueError(f"{names['model_directory']} is not set")
+        return cls.model_validate(values)

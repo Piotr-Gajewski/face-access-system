@@ -134,19 +134,23 @@ def load_haar_frontal_face() -> cv2.CascadeClassifier:
 
 
 def download(directory: Path) -> None:
-    """Download the weights that are not shipped with a package and verify their checksums.
+    """Download the weights not shipped with a package and their licences; verify the checksums.
 
     A file that is already there is verified, not downloaded again.
     """
     for model in DOWNLOADED:
         fetch(model.url, model.sha256, directory / model.filename)
+        licence = model.licence_file
+        if licence is not None:
+            fetch(licence.url, licence.sha256, directory / licence.filename)
 
 
 def main(arguments: Sequence[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="python -m face_analysis.models")
     commands = parser.add_subparsers(dest="command", required=True)
     download_command = commands.add_parser(
-        "download", help="download the weights into a directory and verify their checksums"
+        "download",
+        help="download the weights and their licences into a directory and verify their checksums",
     )
     download_command.add_argument("directory", type=Path)
     options = parser.parse_args(arguments)

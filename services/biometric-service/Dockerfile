@@ -44,6 +44,10 @@ COPY services/biometric-service services/biometric-service
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --locked --no-build --no-editable --package biometric-service
 
+# YuNet and SFace with their licences, from the pinned sources and checked against SHA-256
+# (docs/models/README.md). Only weights whose licence allows redistribution may be added here.
+RUN /app/.venv/bin/python -m face_analysis.models download /app/models
+
 
 FROM python:3.12.16-slim-trixie@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS runtime
 
@@ -53,11 +57,13 @@ RUN groupadd --gid 10001 app \
 
 # Owned by root and not writable by the service user.
 COPY --from=builder /app/.venv /app/.venv
+COPY --from=builder /app/models /app/models
 
 ENV PATH="/app/.venv/bin:${PATH}" \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    ORT_DISABLE_TELEMETRY=1
+    ORT_DISABLE_TELEMETRY=1 \
+    BIOMETRIC_MODEL_DIRECTORY=/app/models
 
 USER 10001:10001
 EXPOSE 8000
