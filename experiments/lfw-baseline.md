@@ -67,6 +67,7 @@ The measured FMR is close to the target: 1.01 (K, Hellinger) and 1.05 (S) at 1%,
 - **The training data of SFace is not known.** [OpenCV Zoo](https://github.com/opencv/opencv_zoo/tree/main/models/face_recognition_sface) does not name it. If it shares people with LFW, the result of S is too good.
 - **K is a plain baseline.** It has no alignment and no window weights, so part of the difference comes from the alignment in S, not from the network alone.
 - **Press photos are not door photos.** A near-infrared camera, its light and people who cooperate may change both results.
+- **The YuNet threshold of 0.9 was not chosen on data.** With 0.8, chosen on the development view in a [separate experiment](yunet-threshold.md#results), S finds a face in every image of the ten folds, and its EER with a missing face counted as a rejection falls from 2.87% to 0.80%. The numbers here stay those of 0.9, which this protocol fixed.
 - **Nothing here is about attacks.** A photo of an enrolled person may pass either variant; that is hypothesis H2.
 
 OpenCV Zoo reports an accuracy of 99.40% for SFace on LFW, and this run gives 99.10%. The evaluation there uses prepared face boxes instead of running the detector, which may explain the difference; this was not checked.

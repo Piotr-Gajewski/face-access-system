@@ -1,8 +1,12 @@
+from pathlib import Path
+from types import SimpleNamespace
+
 import cv2
 import numpy as np
 import pytest
 
-from face_analysis.detection import Face, HaarDetector, parse_yunet_rows
+from face_analysis import detection
+from face_analysis.detection import Face, HaarDetector, YuNetDetector, parse_yunet_rows
 from face_analysis.images import BgrImage
 
 
@@ -57,6 +61,32 @@ def test_yunet_rows_become_faces() -> None:
 
 def test_yunet_without_a_face_gives_no_rows() -> None:
     assert parse_yunet_rows(None) == []
+
+
+@pytest.mark.parametrize(
+    ("options", "thresholds"),
+    [({}, (0.8, 0.3)), ({"score_threshold": 0.9, "nms_threshold": 0.4}, (0.9, 0.4))],
+)
+def test_yunet_thresholds(
+    options: dict[str, float],
+    thresholds: tuple[float, float],
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    created: list[tuple[object, ...]] = []
+
+    def create(*arguments: object) -> None:
+        created.append(arguments)
+
+    monkeypatch.setattr(detection, "load_verified", lambda model, directory: b"")
+    monkeypatch.setattr(
+        detection, "cv2", SimpleNamespace(FaceDetectorYN=SimpleNamespace(create=create))
+    )
+
+    YuNetDetector(tmp_path, **options)
+
+    # The default score threshold was chosen on LFW (experiments/yunet-threshold.md)
+    assert created[0][-2:] == thresholds
 
 
 def test_center_of_a_face() -> None:

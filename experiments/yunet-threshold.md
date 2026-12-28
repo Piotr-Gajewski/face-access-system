@@ -1,5 +1,7 @@
 # YuNet score threshold
 
+**Result:** 0.80 instead of 0.90. At 0.80 YuNet finds a face in every LFW image, and the EER of S with a missing face counted as a rejection falls from 2.87% to 0.80%. Details: [Results](#results).
+
 Which score threshold should YuNet, the detector of variant S, use? The system has used 0.9 so far. It is the default of OpenCV's `FaceDetectorYN`, not a value chosen for this system. In the [LFW baseline](lfw-baseline.md#results), counting a missing face as a rejection more than doubles the errors of S (EER 2.87% instead of 1.19%). So most errors of S on LFW come from the detector, and a lower threshold may find faces that 0.9 misses. This experiment chooses the threshold on development data, with a rule fixed before the first run, and then measures S at that threshold on the ten folds.
 
 This protocol is merged to `main` in a pull request of its own before the first run; the results come in a later pull request. Changes after the first run go under [Deviations](#deviations).
@@ -41,7 +43,31 @@ When 0.90 stays, there is no ten-fold run: the result is the development view, w
 
 ## Results
 
-Not run yet.
+Measured on 2026-12-28; the numbers come from the files in [`results/`](results/). Percentages with 95% confidence intervals.
+
+**Development view: 0.80.** At 0.90, 50 of the 4992 images have no detected face (1.00%), and the FNMR at an FMR of 1% with a missing face counted as a rejection is 3.00 [2.20, 4.00]. From 0.80 down to 0.30, every image has a face, and every threshold gives the same 0.81 [0.38, 1.32]: the extra detections do not change the face nearest to the centre. At 0.85 one image has no face (0.88). The difference of 0.80 from 0.90 is -2.19 percentage points [-3.10, -1.48]; the interval lies below zero, so the rule replaces 0.90. Of the tied thresholds it takes the highest, 0.80. Images with several detected faces grow as the threshold falls: 352 at 0.90, 786 at 0.80, 1360 at 0.30. These numbers serve the choice only.
+
+**Ten folds, the result:**
+
+| Ten folds, 6000 pairs, a missing face counted as a rejection | S at 0.90 (baseline) | S at 0.80 | 0.80 minus 0.90, points |
+|---|---|---|---|
+| EER | 2.87 [2.16, 3.63] | **0.80** [0.46, 1.09] | -2.07 [-2.80, -1.45] |
+| FNMR at an FMR of 1% | 3.17 [2.36, 3.93] | **0.77** [0.36, 1.11] | -2.40 [-3.13, -1.73] |
+| FNMR at an FMR of 0.1% (secondary) | 3.77 [2.72, 4.96] | **1.43** [0.64, 2.44] | -2.33 [-3.07, -1.70] |
+| Accuracy, mean ± standard error | 98.13 ± 0.29 | **99.32** ± 0.13 | |
+| Images without a detected face, of 7701 | 70 (0.91) | 0 | |
+| Images with several detected faces | 511 | 1175 | |
+| Pairs without a comparison | 115 | 0 | |
+
+The measured FMR is 1.07 at the target of 1% for both thresholds.
+
+**At 0.80, S misses no face on LFW, and its errors fall to about a quarter.** With no missing faces, both treatments give the same numbers at 0.80. Recognition does not suffer: even against the completed comparisons of 0.90, which leave out the 115 hardest pairs, the EER at 0.80 is lower by 0.39 points [-0.75, -0.05] (1.19 at 0.90).
+
+**Repeatability.** The numbers at 0.90 are identical to those of S in the [baseline](lfw-baseline.md#results), as the shared draws should make them. The accuracy of 99.32% is closer to the 99.40% that OpenCV Zoo reports for SFace on LFW than the 99.10% of the baseline; that fits the guess in the baseline that its detector explains part of the gap, but this was not checked further.
+
+**What follows.** 0.80 is the default of `YuNetDetector` in `face-analysis`. The baseline and its test of H1 keep 0.90.
+
+**Limitations.** Those listed in the protocol hold. Above all, LFW cannot show the cost of the lower threshold: false detections in frames without a face. The growth of images with several detections shows that there are more of them. At the door they need a check on frames without a person, and on the near-infrared camera the threshold may need to be chosen again.
 
 ## Running it
 

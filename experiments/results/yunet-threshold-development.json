@@ -1,0 +1,1537 @@
+{
+  "experiment": "yunet-threshold",
+  "view": "development",
+  "code": {
+    "commit": "4959dec70a7bf374bed0621d9eb8a96695358ae5",
+    "sources": {
+      "libs/face-analysis/src": "533f37e3eed2acd1085d09e06e9290f8f59594e6",
+      "experiments/src": "034c90eb766dcef995cc000dc11c20d5342faa00",
+      "uv.lock": "77ff6c80a5e52c4cbe3b063a44596b4d07fac76f"
+    }
+  },
+  "environment": {
+    "python": "3.12.16",
+    "libraries": {
+      "numpy": "2.5.5",
+      "onnxruntime": "1.32.0",
+      "opencv-python-headless": "4.14.0.94"
+    },
+    "system": "Linux x86_64",
+    "processor": "AMD Ryzen 5 5600 6-Core Processor"
+  },
+  "models": {
+    "face_detection_yunet_2023mar.onnx": {
+      "name": "YuNet",
+      "version": "2023mar",
+      "filename": "face_detection_yunet_2023mar.onnx",
+      "sha256": "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4",
+      "licence": "MIT",
+      "url": "https://media.githubusercontent.com/media/opencv/opencv_zoo/48b10fa505aeb51fbd127fc60a5c660040e823b7/models/face_detection_yunet/face_detection_yunet_2023mar.onnx"
+    },
+    "face_recognition_sface_2021dec.onnx": {
+      "name": "SFace",
+      "version": "2021dec",
+      "filename": "face_recognition_sface_2021dec.onnx",
+      "sha256": "0ba9fbfa01b5270c96627c4ef784da859931e02f04419c829e83484087c34e79",
+      "licence": "Apache-2.0",
+      "url": "https://media.githubusercontent.com/media/opencv/opencv_zoo/48b10fa505aeb51fbd127fc60a5c660040e823b7/models/face_recognition_sface/face_recognition_sface_2021dec.onnx"
+    }
+  },
+  "dataset": {
+    "name": "LFW, original images",
+    "files": {
+      "lfw.tgz": "055f7d9c632d7370e6fb4afc7468d40f970c34a80d4c6f50ffec63f5a8d536c0",
+      "pairsDevTrain.txt": "1d454dada7dfeca0e7eab6f65dc4e97a6312d44cf142207be28d688be92aabfa",
+      "pairsDevTest.txt": "7cb06600ea8b2814ac26e946201cdb304296262aad67d046a16a7ec85d0ff87c",
+      "pairs.txt": "ea42330c62c92989f9d7c03237ed5d591365e89b3e649747777b70e692dc1592"
+    },
+    "images_sha256": "ef41501396d15f6ebbea52d0a5da5e6280cec022262a98009712d93be9bc8afa",
+    "pairs": 3200,
+    "folds": 2
+  },
+  "settings": {
+    "target_fmrs": [
+      0.01
+    ],
+    "replicates": 2000,
+    "seed": 20261215
+  },
+  "thresholds": {
+    "default": 0.9,
+    "evaluated": [
+      0.9,
+      0.3,
+      0.35,
+      0.4,
+      0.45,
+      0.5,
+      0.55,
+      0.6,
+      0.65,
+      0.7,
+      0.75,
+      0.8,
+      0.85
+    ]
+  },
+  "results": {
+    "detection": {
+      "S 0.90": {
+        "images": 4992,
+        "no_face_detected": 50,
+        "no_face_detected_share": 0.010016025641025642,
+        "several_faces_detected": 352,
+        "pairs_not_compared": 61
+      },
+      "S 0.30": {
+        "images": 4992,
+        "no_face_detected": 0,
+        "no_face_detected_share": 0.0,
+        "several_faces_detected": 1360,
+        "pairs_not_compared": 0
+      },
+      "S 0.35": {
+        "images": 4992,
+        "no_face_detected": 0,
+        "no_face_detected_share": 0.0,
+        "several_faces_detected": 1285,
+        "pairs_not_compared": 0
+      },
+      "S 0.40": {
+        "images": 4992,
+        "no_face_detected": 0,
+        "no_face_detected_share": 0.0,
+        "several_faces_detected": 1226,
+        "pairs_not_compared": 0
+      },
+      "S 0.45": {
+        "images": 4992,
+        "no_face_detected": 0,
+        "no_face_detected_share": 0.0,
+        "several_faces_detected": 1179,
+        "pairs_not_compared": 0
+      },
+      "S 0.50": {
+        "images": 4992,
+        "no_face_detected": 0,
+        "no_face_detected_share": 0.0,
+        "several_faces_detected": 1119,
+        "pairs_not_compared": 0
+      },
+      "S 0.55": {
+        "images": 4992,
+        "no_face_detected": 0,
+        "no_face_detected_share": 0.0,
+        "several_faces_detected": 1071,
+        "pairs_not_compared": 0
+      },
+      "S 0.60": {
+        "images": 4992,
+        "no_face_detected": 0,
+        "no_face_detected_share": 0.0,
+        "several_faces_detected": 1028,
+        "pairs_not_compared": 0
+      },
+      "S 0.65": {
+        "images": 4992,
+        "no_face_detected": 0,
+        "no_face_detected_share": 0.0,
+        "several_faces_detected": 987,
+        "pairs_not_compared": 0
+      },
+      "S 0.70": {
+        "images": 4992,
+        "no_face_detected": 0,
+        "no_face_detected_share": 0.0,
+        "several_faces_detected": 929,
+        "pairs_not_compared": 0
+      },
+      "S 0.75": {
+        "images": 4992,
+        "no_face_detected": 0,
+        "no_face_detected_share": 0.0,
+        "several_faces_detected": 865,
+        "pairs_not_compared": 0
+      },
+      "S 0.80": {
+        "images": 4992,
+        "no_face_detected": 0,
+        "no_face_detected_share": 0.0,
+        "several_faces_detected": 786,
+        "pairs_not_compared": 0
+      },
+      "S 0.85": {
+        "images": 4992,
+        "no_face_detected": 1,
+        "no_face_detected_share": 0.00020032051282051281,
+        "several_faces_detected": 649,
+        "pairs_not_compared": 1
+      }
+    },
+    "recognition": {
+      "S 0.90 cosine": {
+        "completed_comparisons": {
+          "pairs_same_person": 1567,
+          "pairs_different_people": 1572,
+          "eer": {
+            "value": 0.00957243139757502,
+            "ci95": [
+              0.005843871779549062,
+              0.0144479180831786
+            ]
+          },
+          "fnmr_at_fmr_0.01": {
+            "value": 0.009572431397574984,
+            "ci95": [
+              0.00558659217877095,
+              0.01557656676066842
+            ]
+          },
+          "measured_fmr_at_fmr_0.01": {
+            "value": 0.010178117048346057,
+            "ci95": [
+              0.00567456382286405,
+              0.02157115809995125
+            ]
+          },
+          "accuracy": {
+            "mean": 0.9908476261847867,
+            "standard_error": 0.004045595727933893
+          }
+        },
+        "missing_as_rejected": {
+          "pairs_same_person": 1600,
+          "pairs_different_people": 1600,
+          "eer": {
+            "value": 0.029375,
+            "ci95": [
+              0.021249668176139904,
+              0.03773642359754555
+            ]
+          },
+          "fnmr_at_fmr_0.01": {
+            "value": 0.03,
+            "ci95": [
+              0.021950826121164436,
+              0.03997564022485946
+            ]
+          },
+          "measured_fmr_at_fmr_0.01": {
+            "value": 0.01,
+            "ci95": [
+              0.005576035647245022,
+              0.02119795134082205
+            ]
+          },
+          "accuracy": {
+            "mean": 0.9810454545454546,
+            "standard_error": 0.0030454545454545734
+          }
+        }
+      },
+      "S 0.30 cosine": {
+        "completed_comparisons": {
+          "pairs_same_person": 1600,
+          "pairs_different_people": 1600,
+          "eer": {
+            "value": 0.008125000000000049,
+            "ci95": [
+              0.005053695514845247,
+              0.0126353790613718
+            ]
+          },
+          "fnmr_at_fmr_0.01": {
+            "value": 0.008125,
+            "ci95": [
+              0.003799813212977289,
+              0.013157894736842105
+            ]
+          },
+          "measured_fmr_at_fmr_0.01": {
+            "value": 0.010625,
+            "ci95": [
+              0.005466893278707881,
+              0.021512697367048545
+            ]
+          },
+          "accuracy": {
+            "mean": 0.992,
+            "standard_error": 0.0030000000000000027
+          }
+        },
+        "missing_as_rejected": {
+          "pairs_same_person": 1600,
+          "pairs_different_people": 1600,
+          "eer": {
+            "value": 0.008125000000000049,
+            "ci95": [
+              0.005053695514845247,
+              0.0126353790613718
+            ]
+          },
+          "fnmr_at_fmr_0.01": {
+            "value": 0.008125,
+            "ci95": [
+              0.003799813212977289,
+              0.013157894736842105
+            ]
+          },
+          "measured_fmr_at_fmr_0.01": {
+            "value": 0.010625,
+            "ci95": [
+              0.005466893278707881,
+              0.021512697367048545
+            ]
+          },
+          "accuracy": {
+            "mean": 0.992,
+            "standard_error": 0.0030000000000000027
+          }
+        }
+      },
+      "S 0.35 cosine": {
+        "completed_comparisons": {
+          "pairs_same_person": 1600,
+          "pairs_different_people": 1600,
+          "eer": {
+            "value": 0.008125000000000049,
+            "ci95": [
+              0.005053695514845247,
+              0.0126353790613718
+            ]
+          },
+          "fnmr_at_fmr_0.01": {
+            "value": 0.008125,
+            "ci95": [
+              0.003799813212977289,
+              0.013157894736842105
+            ]
+          },
+          "measured_fmr_at_fmr_0.01": {
+            "value": 0.010625,
+            "ci95": [
+              0.005466893278707881,
+              0.021512697367048545
+            ]
+          },
+          "accuracy": {
+            "mean": 0.992,
+            "standard_error": 0.0030000000000000027
+          }
+        },
+        "missing_as_rejected": {
+          "pairs_same_person": 1600,
+          "pairs_different_people": 1600,
+          "eer": {
+            "value": 0.008125000000000049,
+            "ci95": [
+              0.005053695514845247,
+              0.0126353790613718
+            ]
+          },
+          "fnmr_at_fmr_0.01": {
+            "value": 0.008125,
+            "ci95": [
+              0.003799813212977289,
+              0.013157894736842105
+            ]
+          },
+          "measured_fmr_at_fmr_0.01": {
+            "value": 0.010625,
+            "ci95": [
+              0.005466893278707881,
+              0.021512697367048545
+            ]
+          },
+          "accuracy": {
+            "mean": 0.992,
+            "standard_error": 0.0030000000000000027
+          }
+        }
+      },
+      "S 0.40 cosine": {
+        "completed_comparisons": {
+          "pairs_same_person": 1600,
+          "pairs_different_people": 1600,
+          "eer": {
+            "value": 0.008125000000000049,
+            "ci95": [
+              0.005053695514845247,
+              0.0126353790613718
+            ]
+          },
+          "fnmr_at_fmr_0.01": {
+            "value": 0.008125,
+            "ci95": [
+              0.003799813212977289,
+              0.013157894736842105
+            ]
+          },
+          "measured_fmr_at_fmr_0.01": {
+            "value": 0.010625,
+            "ci95": [
+              0.005466893278707881,
+              0.021512697367048545
+            ]
+          },
+          "accuracy": {
+            "mean": 0.992,
+            "standard_error": 0.0030000000000000027
+          }
+        },
+        "missing_as_rejected": {
+          "pairs_same_person": 1600,
+          "pairs_different_people": 1600,
+          "eer": {
+            "value": 0.008125000000000049,
+            "ci95": [
+              0.005053695514845247,
+              0.0126353790613718
+            ]
+          },
+          "fnmr_at_fmr_0.01": {
+            "value": 0.008125,
+            "ci95": [
+              0.003799813212977289,
+              0.013157894736842105
+            ]
+          },
+          "measured_fmr_at_fmr_0.01": {
+            "value": 0.010625,
+            "ci95": [
+              0.005466893278707881,
+              0.021512697367048545
+            ]
+          },
+          "accuracy": {
+            "mean": 0.992,
+            "standard_error": 0.0030000000000000027
+          }
+        }
+      },
+      "S 0.45 cosine": {
+        "completed_comparisons": {
+          "pairs_same_person": 1600,
+          "pairs_different_people": 1600,
+          "eer": {
+            "value": 0.008125000000000049,
+            "ci95": [
+              0.005053695514845247,
+              0.0126353790613718
+            ]
+          },
+          "fnmr_at_fmr_0.01": {
+            "value": 0.008125,
+            "ci95": [
+              0.003799813212977289,
+              0.013157894736842105
+            ]
+          },
+          "measured_fmr_at_fmr_0.01": {
+            "value": 0.010625,
+            "ci95": [
+              0.005466893278707881,
+              0.021512697367048545
+            ]
+          },
+          "accuracy": {
+            "mean": 0.992,
+            "standard_error": 0.0030000000000000027
+          }
+        },
+        "missing_as_rejected": {
+          "pairs_same_person": 1600,
+          "pairs_different_people": 1600,
+          "eer": {
+            "value": 0.008125000000000049,
+            "ci95": [
+              0.005053695514845247,
+              0.0126353790613718
+            ]
+          },
+          "fnmr_at_fmr_0.01": {
+            "value": 0.008125,
+            "ci95": [
+              0.003799813212977289,
+              0.013157894736842105
+            ]
+          },
+          "measured_fmr_at_fmr_0.01": {
+            "value": 0.010625,
+            "ci95": [
+              0.005466893278707881,
+              0.021512697367048545
+            ]
+          },
+          "accuracy": {
+            "mean": 0.992,
+            "standard_error": 0.0030000000000000027
+          }
+        }
+      },
+      "S 0.50 cosine": {
+        "completed_comparisons": {
+          "pairs_same_person": 1600,
+          "pairs_different_people": 1600,
+          "eer": {
+            "value": 0.008125000000000049,
+            "ci95": [
+              0.005053695514845247,
+              0.0126353790613718
+            ]
+          },
+          "fnmr_at_fmr_0.01": {
+            "value": 0.008125,
+            "ci95": [
+              0.003799813212977289,
+              0.013157894736842105
+            ]
+          },
+          "measured_fmr_at_fmr_0.01": {
+            "value": 0.010625,
+            "ci95": [
+              0.005466893278707881,
+              0.021512697367048545
+            ]
+          },
+          "accuracy": {
+            "mean": 0.992,
+            "standard_error": 0.0030000000000000027
+          }
+        },
+        "missing_as_rejected": {
+          "pairs_same_person": 1600,
+          "pairs_different_people": 1600,
+          "eer": {
+            "value": 0.008125000000000049,
+            "ci95": [
+              0.005053695514845247,
+              0.0126353790613718
+            ]
+          },
+          "fnmr_at_fmr_0.01": {
+            "value": 0.008125,
+            "ci95": [
+              0.003799813212977289,
+              0.013157894736842105
+            ]
+          },
+          "measured_fmr_at_fmr_0.01": {
+            "value": 0.010625,
+            "ci95": [
+              0.005466893278707881,
+              0.021512697367048545
+            ]
+          },
+          "accuracy": {
+            "mean": 0.992,
+            "standard_error": 0.0030000000000000027
+          }
+        }
+      },
+      "S 0.55 cosine": {
+        "completed_comparisons": {
+          "pairs_same_person": 1600,
+          "pairs_different_people": 1600,
+          "eer": {
+            "value": 0.008125000000000049,
+            "ci95": [
+              0.005053695514845247,
+              0.0126353790613718
+            ]
+          },
+          "fnmr_at_fmr_0.01": {
+            "value": 0.008125,
+            "ci95": [
+              0.003799813212977289,
+              0.013157894736842105
+            ]
+          },
+          "measured_fmr_at_fmr_0.01": {
+            "value": 0.010625,
+            "ci95": [
+              0.005466893278707881,
+              0.021512697367048545
+            ]
+          },
+          "accuracy": {
+            "mean": 0.992,
+            "standard_error": 0.0030000000000000027
+          }
+        },
+        "missing_as_rejected": {
+          "pairs_same_person": 1600,
+          "pairs_different_people": 1600,
+          "eer": {
+            "value": 0.008125000000000049,
+            "ci95": [
+              0.005053695514845247,
+              0.0126353790613718
+            ]
+          },
+          "fnmr_at_fmr_0.01": {
+            "value": 0.008125,
+            "ci95": [
+              0.003799813212977289,
+              0.013157894736842105
+            ]
+          },
+          "measured_fmr_at_fmr_0.01": {
+            "value": 0.010625,
+            "ci95": [
+              0.005466893278707881,
+              0.021512697367048545
+            ]
+          },
+          "accuracy": {
+            "mean": 0.992,
+            "standard_error": 0.0030000000000000027
+          }
+        }
+      },
+      "S 0.60 cosine": {
+        "completed_comparisons": {
+          "pairs_same_person": 1600,
+          "pairs_different_people": 1600,
+          "eer": {
+            "value": 0.008125000000000049,
+            "ci95": [
+              0.005053695514845247,
+              0.0126353790613718
+            ]
+          },
+          "fnmr_at_fmr_0.01": {
+            "value": 0.008125,
+            "ci95": [
+              0.003799813212977289,
+              0.013157894736842105
+            ]
+          },
+          "measured_fmr_at_fmr_0.01": {
+            "value": 0.010625,
+            "ci95": [
+              0.005466893278707881,
+              0.021512697367048545
+            ]
+          },
+          "accuracy": {
+            "mean": 0.992,
+            "standard_error": 0.0030000000000000027
+          }
+        },
+        "missing_as_rejected": {
+          "pairs_same_person": 1600,
+          "pairs_different_people": 1600,
+          "eer": {
+            "value": 0.008125000000000049,
+            "ci95": [
+              0.005053695514845247,
+              0.0126353790613718
+            ]
+          },
+          "fnmr_at_fmr_0.01": {
+            "value": 0.008125,
+            "ci95": [
+              0.003799813212977289,
+              0.013157894736842105
+            ]
+          },
+          "measured_fmr_at_fmr_0.01": {
+            "value": 0.010625,
+            "ci95": [
+              0.005466893278707881,
+              0.021512697367048545
+            ]
+          },
+          "accuracy": {
+            "mean": 0.992,
+            "standard_error": 0.0030000000000000027
+          }
+        }
+      },
+      "S 0.65 cosine": {
+        "completed_comparisons": {
+          "pairs_same_person": 1600,
+          "pairs_different_people": 1600,
+          "eer": {
+            "value": 0.008125000000000049,
+            "ci95": [
+              0.005053695514845247,
+              0.0126353790613718
+            ]
+          },
+          "fnmr_at_fmr_0.01": {
+            "value": 0.008125,
+            "ci95": [
+              0.003799813212977289,
+              0.013157894736842105
+            ]
+          },
+          "measured_fmr_at_fmr_0.01": {
+            "value": 0.010625,
+            "ci95": [
+              0.005466893278707881,
+              0.021512697367048545
+            ]
+          },
+          "accuracy": {
+            "mean": 0.992,
+            "standard_error": 0.0030000000000000027
+          }
+        },
+        "missing_as_rejected": {
+          "pairs_same_person": 1600,
+          "pairs_different_people": 1600,
+          "eer": {
+            "value": 0.008125000000000049,
+            "ci95": [
+              0.005053695514845247,
+              0.0126353790613718
+            ]
+          },
+          "fnmr_at_fmr_0.01": {
+            "value": 0.008125,
+            "ci95": [
+              0.003799813212977289,
+              0.013157894736842105
+            ]
+          },
+          "measured_fmr_at_fmr_0.01": {
+            "value": 0.010625,
+            "ci95": [
+              0.005466893278707881,
+              0.021512697367048545
+            ]
+          },
+          "accuracy": {
+            "mean": 0.992,
+            "standard_error": 0.0030000000000000027
+          }
+        }
+      },
+      "S 0.70 cosine": {
+        "completed_comparisons": {
+          "pairs_same_person": 1600,
+          "pairs_different_people": 1600,
+          "eer": {
+            "value": 0.008125000000000049,
+            "ci95": [
+              0.005053695514845247,
+              0.0126353790613718
+            ]
+          },
+          "fnmr_at_fmr_0.01": {
+            "value": 0.008125,
+            "ci95": [
+              0.003799813212977289,
+              0.013157894736842105
+            ]
+          },
+          "measured_fmr_at_fmr_0.01": {
+            "value": 0.010625,
+            "ci95": [
+              0.005466893278707881,
+              0.021512697367048545
+            ]
+          },
+          "accuracy": {
+            "mean": 0.992,
+            "standard_error": 0.0030000000000000027
+          }
+        },
+        "missing_as_rejected": {
+          "pairs_same_person": 1600,
+          "pairs_different_people": 1600,
+          "eer": {
+            "value": 0.008125000000000049,
+            "ci95": [
+              0.005053695514845247,
+              0.0126353790613718
+            ]
+          },
+          "fnmr_at_fmr_0.01": {
+            "value": 0.008125,
+            "ci95": [
+              0.003799813212977289,
+              0.013157894736842105
+            ]
+          },
+          "measured_fmr_at_fmr_0.01": {
+            "value": 0.010625,
+            "ci95": [
+              0.005466893278707881,
+              0.021512697367048545
+            ]
+          },
+          "accuracy": {
+            "mean": 0.992,
+            "standard_error": 0.0030000000000000027
+          }
+        }
+      },
+      "S 0.75 cosine": {
+        "completed_comparisons": {
+          "pairs_same_person": 1600,
+          "pairs_different_people": 1600,
+          "eer": {
+            "value": 0.008125000000000049,
+            "ci95": [
+              0.005053695514845247,
+              0.0126353790613718
+            ]
+          },
+          "fnmr_at_fmr_0.01": {
+            "value": 0.008125,
+            "ci95": [
+              0.003799813212977289,
+              0.013157894736842105
+            ]
+          },
+          "measured_fmr_at_fmr_0.01": {
+            "value": 0.010625,
+            "ci95": [
+              0.005466893278707881,
+              0.021512697367048545
+            ]
+          },
+          "accuracy": {
+            "mean": 0.992,
+            "standard_error": 0.0030000000000000027
+          }
+        },
+        "missing_as_rejected": {
+          "pairs_same_person": 1600,
+          "pairs_different_people": 1600,
+          "eer": {
+            "value": 0.008125000000000049,
+            "ci95": [
+              0.005053695514845247,
+              0.0126353790613718
+            ]
+          },
+          "fnmr_at_fmr_0.01": {
+            "value": 0.008125,
+            "ci95": [
+              0.003799813212977289,
+              0.013157894736842105
+            ]
+          },
+          "measured_fmr_at_fmr_0.01": {
+            "value": 0.010625,
+            "ci95": [
+              0.005466893278707881,
+              0.021512697367048545
+            ]
+          },
+          "accuracy": {
+            "mean": 0.992,
+            "standard_error": 0.0030000000000000027
+          }
+        }
+      },
+      "S 0.80 cosine": {
+        "completed_comparisons": {
+          "pairs_same_person": 1600,
+          "pairs_different_people": 1600,
+          "eer": {
+            "value": 0.008125000000000049,
+            "ci95": [
+              0.005053695514845247,
+              0.0126353790613718
+            ]
+          },
+          "fnmr_at_fmr_0.01": {
+            "value": 0.008125,
+            "ci95": [
+              0.003799813212977289,
+              0.013157894736842105
+            ]
+          },
+          "measured_fmr_at_fmr_0.01": {
+            "value": 0.010625,
+            "ci95": [
+              0.005466893278707881,
+              0.021512697367048545
+            ]
+          },
+          "accuracy": {
+            "mean": 0.992,
+            "standard_error": 0.0030000000000000027
+          }
+        },
+        "missing_as_rejected": {
+          "pairs_same_person": 1600,
+          "pairs_different_people": 1600,
+          "eer": {
+            "value": 0.008125000000000049,
+            "ci95": [
+              0.005053695514845247,
+              0.0126353790613718
+            ]
+          },
+          "fnmr_at_fmr_0.01": {
+            "value": 0.008125,
+            "ci95": [
+              0.003799813212977289,
+              0.013157894736842105
+            ]
+          },
+          "measured_fmr_at_fmr_0.01": {
+            "value": 0.010625,
+            "ci95": [
+              0.005466893278707881,
+              0.021512697367048545
+            ]
+          },
+          "accuracy": {
+            "mean": 0.992,
+            "standard_error": 0.0030000000000000027
+          }
+        }
+      },
+      "S 0.85 cosine": {
+        "completed_comparisons": {
+          "pairs_same_person": 1599,
+          "pairs_different_people": 1600,
+          "eer": {
+            "value": 0.008130081300813052,
+            "ci95": [
+              0.0050568101501972775,
+              0.0126353790613718
+            ]
+          },
+          "fnmr_at_fmr_0.01": {
+            "value": 0.008130081300813009,
+            "ci95": [
+              0.003809342748506247,
+              0.013158091593436012
+            ]
+          },
+          "measured_fmr_at_fmr_0.01": {
+            "value": 0.010625,
+            "ci95": [
+              0.005466893278707881,
+              0.021512697367048545
+            ]
+          },
+          "accuracy": {
+            "mean": 0.9919988631195998,
+            "standard_error": 0.002998863119599848
+          }
+        },
+        "missing_as_rejected": {
+          "pairs_same_person": 1600,
+          "pairs_different_people": 1600,
+          "eer": {
+            "value": 0.008750000000000036,
+            "ci95": [
+              0.005339999952627506,
+              0.013390207916702894
+            ]
+          },
+          "fnmr_at_fmr_0.01": {
+            "value": 0.00875,
+            "ci95": [
+              0.004383218534752661,
+              0.013960501571956167
+            ]
+          },
+          "measured_fmr_at_fmr_0.01": {
+            "value": 0.010625,
+            "ci95": [
+              0.005466893278707881,
+              0.021512697367048545
+            ]
+          },
+          "accuracy": {
+            "mean": 0.9917727272727273,
+            "standard_error": 0.0027727272727272596
+          }
+        }
+      },
+      "differences": {
+        "S 0.30 cosine - S 0.90 cosine": {
+          "completed_comparisons": {
+            "eer": {
+              "value": -0.001447431397574972,
+              "ci95": [
+                -0.0051213358145314365,
+                0.002114140208313066
+              ]
+            },
+            "fnmr_at_fmr_0.01": {
+              "value": -0.0014474313975749841,
+              "ci95": [
+                -0.005886797575902882,
+                0.0022485006167626198
+              ]
+            },
+            "measured_fmr_at_fmr_0.01": {
+              "value": 0.000446882951653944,
+              "ci95": [
+                -0.004375256355836431,
+                0.0034342830569662635
+              ]
+            }
+          },
+          "missing_as_rejected": {
+            "eer": {
+              "value": -0.02124999999999995,
+              "ci95": [
+                -0.028626421837217676,
+                -0.013654208487494593
+              ]
+            },
+            "fnmr_at_fmr_0.01": {
+              "value": -0.021875,
+              "ci95": [
+                -0.030994023791869805,
+                -0.014769003690036902
+              ]
+            },
+            "measured_fmr_at_fmr_0.01": {
+              "value": 0.0006250000000000006,
+              "ci95": [
+                -0.004391536923223543,
+                0.0025284849880574537
+              ]
+            }
+          }
+        },
+        "S 0.35 cosine - S 0.90 cosine": {
+          "completed_comparisons": {
+            "eer": {
+              "value": -0.001447431397574972,
+              "ci95": [
+                -0.0051213358145314365,
+                0.002114140208313066
+              ]
+            },
+            "fnmr_at_fmr_0.01": {
+              "value": -0.0014474313975749841,
+              "ci95": [
+                -0.005886797575902882,
+                0.0022485006167626198
+              ]
+            },
+            "measured_fmr_at_fmr_0.01": {
+              "value": 0.000446882951653944,
+              "ci95": [
+                -0.004375256355836431,
+                0.0034342830569662635
+              ]
+            }
+          },
+          "missing_as_rejected": {
+            "eer": {
+              "value": -0.02124999999999995,
+              "ci95": [
+                -0.028626421837217676,
+                -0.013654208487494593
+              ]
+            },
+            "fnmr_at_fmr_0.01": {
+              "value": -0.021875,
+              "ci95": [
+                -0.030994023791869805,
+                -0.014769003690036902
+              ]
+            },
+            "measured_fmr_at_fmr_0.01": {
+              "value": 0.0006250000000000006,
+              "ci95": [
+                -0.004391536923223543,
+                0.0025284849880574537
+              ]
+            }
+          }
+        },
+        "S 0.40 cosine - S 0.90 cosine": {
+          "completed_comparisons": {
+            "eer": {
+              "value": -0.001447431397574972,
+              "ci95": [
+                -0.0051213358145314365,
+                0.002114140208313066
+              ]
+            },
+            "fnmr_at_fmr_0.01": {
+              "value": -0.0014474313975749841,
+              "ci95": [
+                -0.005886797575902882,
+                0.0022485006167626198
+              ]
+            },
+            "measured_fmr_at_fmr_0.01": {
+              "value": 0.000446882951653944,
+              "ci95": [
+                -0.004375256355836431,
+                0.0034342830569662635
+              ]
+            }
+          },
+          "missing_as_rejected": {
+            "eer": {
+              "value": -0.02124999999999995,
+              "ci95": [
+                -0.028626421837217676,
+                -0.013654208487494593
+              ]
+            },
+            "fnmr_at_fmr_0.01": {
+              "value": -0.021875,
+              "ci95": [
+                -0.030994023791869805,
+                -0.014769003690036902
+              ]
+            },
+            "measured_fmr_at_fmr_0.01": {
+              "value": 0.0006250000000000006,
+              "ci95": [
+                -0.004391536923223543,
+                0.0025284849880574537
+              ]
+            }
+          }
+        },
+        "S 0.45 cosine - S 0.90 cosine": {
+          "completed_comparisons": {
+            "eer": {
+              "value": -0.001447431397574972,
+              "ci95": [
+                -0.0051213358145314365,
+                0.002114140208313066
+              ]
+            },
+            "fnmr_at_fmr_0.01": {
+              "value": -0.0014474313975749841,
+              "ci95": [
+                -0.005886797575902882,
+                0.0022485006167626198
+              ]
+            },
+            "measured_fmr_at_fmr_0.01": {
+              "value": 0.000446882951653944,
+              "ci95": [
+                -0.004375256355836431,
+                0.0034342830569662635
+              ]
+            }
+          },
+          "missing_as_rejected": {
+            "eer": {
+              "value": -0.02124999999999995,
+              "ci95": [
+                -0.028626421837217676,
+                -0.013654208487494593
+              ]
+            },
+            "fnmr_at_fmr_0.01": {
+              "value": -0.021875,
+              "ci95": [
+                -0.030994023791869805,
+                -0.014769003690036902
+              ]
+            },
+            "measured_fmr_at_fmr_0.01": {
+              "value": 0.0006250000000000006,
+              "ci95": [
+                -0.004391536923223543,
+                0.0025284849880574537
+              ]
+            }
+          }
+        },
+        "S 0.50 cosine - S 0.90 cosine": {
+          "completed_comparisons": {
+            "eer": {
+              "value": -0.001447431397574972,
+              "ci95": [
+                -0.0051213358145314365,
+                0.002114140208313066
+              ]
+            },
+            "fnmr_at_fmr_0.01": {
+              "value": -0.0014474313975749841,
+              "ci95": [
+                -0.005886797575902882,
+                0.0022485006167626198
+              ]
+            },
+            "measured_fmr_at_fmr_0.01": {
+              "value": 0.000446882951653944,
+              "ci95": [
+                -0.004375256355836431,
+                0.0034342830569662635
+              ]
+            }
+          },
+          "missing_as_rejected": {
+            "eer": {
+              "value": -0.02124999999999995,
+              "ci95": [
+                -0.028626421837217676,
+                -0.013654208487494593
+              ]
+            },
+            "fnmr_at_fmr_0.01": {
+              "value": -0.021875,
+              "ci95": [
+                -0.030994023791869805,
+                -0.014769003690036902
+              ]
+            },
+            "measured_fmr_at_fmr_0.01": {
+              "value": 0.0006250000000000006,
+              "ci95": [
+                -0.004391536923223543,
+                0.0025284849880574537
+              ]
+            }
+          }
+        },
+        "S 0.55 cosine - S 0.90 cosine": {
+          "completed_comparisons": {
+            "eer": {
+              "value": -0.001447431397574972,
+              "ci95": [
+                -0.0051213358145314365,
+                0.002114140208313066
+              ]
+            },
+            "fnmr_at_fmr_0.01": {
+              "value": -0.0014474313975749841,
+              "ci95": [
+                -0.005886797575902882,
+                0.0022485006167626198
+              ]
+            },
+            "measured_fmr_at_fmr_0.01": {
+              "value": 0.000446882951653944,
+              "ci95": [
+                -0.004375256355836431,
+                0.0034342830569662635
+              ]
+            }
+          },
+          "missing_as_rejected": {
+            "eer": {
+              "value": -0.02124999999999995,
+              "ci95": [
+                -0.028626421837217676,
+                -0.013654208487494593
+              ]
+            },
+            "fnmr_at_fmr_0.01": {
+              "value": -0.021875,
+              "ci95": [
+                -0.030994023791869805,
+                -0.014769003690036902
+              ]
+            },
+            "measured_fmr_at_fmr_0.01": {
+              "value": 0.0006250000000000006,
+              "ci95": [
+                -0.004391536923223543,
+                0.0025284849880574537
+              ]
+            }
+          }
+        },
+        "S 0.60 cosine - S 0.90 cosine": {
+          "completed_comparisons": {
+            "eer": {
+              "value": -0.001447431397574972,
+              "ci95": [
+                -0.0051213358145314365,
+                0.002114140208313066
+              ]
+            },
+            "fnmr_at_fmr_0.01": {
+              "value": -0.0014474313975749841,
+              "ci95": [
+                -0.005886797575902882,
+                0.0022485006167626198
+              ]
+            },
+            "measured_fmr_at_fmr_0.01": {
+              "value": 0.000446882951653944,
+              "ci95": [
+                -0.004375256355836431,
+                0.0034342830569662635
+              ]
+            }
+          },
+          "missing_as_rejected": {
+            "eer": {
+              "value": -0.02124999999999995,
+              "ci95": [
+                -0.028626421837217676,
+                -0.013654208487494593
+              ]
+            },
+            "fnmr_at_fmr_0.01": {
+              "value": -0.021875,
+              "ci95": [
+                -0.030994023791869805,
+                -0.014769003690036902
+              ]
+            },
+            "measured_fmr_at_fmr_0.01": {
+              "value": 0.0006250000000000006,
+              "ci95": [
+                -0.004391536923223543,
+                0.0025284849880574537
+              ]
+            }
+          }
+        },
+        "S 0.65 cosine - S 0.90 cosine": {
+          "completed_comparisons": {
+            "eer": {
+              "value": -0.001447431397574972,
+              "ci95": [
+                -0.0051213358145314365,
+                0.002114140208313066
+              ]
+            },
+            "fnmr_at_fmr_0.01": {
+              "value": -0.0014474313975749841,
+              "ci95": [
+                -0.005886797575902882,
+                0.0022485006167626198
+              ]
+            },
+            "measured_fmr_at_fmr_0.01": {
+              "value": 0.000446882951653944,
+              "ci95": [
+                -0.004375256355836431,
+                0.0034342830569662635
+              ]
+            }
+          },
+          "missing_as_rejected": {
+            "eer": {
+              "value": -0.02124999999999995,
+              "ci95": [
+                -0.028626421837217676,
+                -0.013654208487494593
+              ]
+            },
+            "fnmr_at_fmr_0.01": {
+              "value": -0.021875,
+              "ci95": [
+                -0.030994023791869805,
+                -0.014769003690036902
+              ]
+            },
+            "measured_fmr_at_fmr_0.01": {
+              "value": 0.0006250000000000006,
+              "ci95": [
+                -0.004391536923223543,
+                0.0025284849880574537
+              ]
+            }
+          }
+        },
+        "S 0.70 cosine - S 0.90 cosine": {
+          "completed_comparisons": {
+            "eer": {
+              "value": -0.001447431397574972,
+              "ci95": [
+                -0.0051213358145314365,
+                0.002114140208313066
+              ]
+            },
+            "fnmr_at_fmr_0.01": {
+              "value": -0.0014474313975749841,
+              "ci95": [
+                -0.005886797575902882,
+                0.0022485006167626198
+              ]
+            },
+            "measured_fmr_at_fmr_0.01": {
+              "value": 0.000446882951653944,
+              "ci95": [
+                -0.004375256355836431,
+                0.0034342830569662635
+              ]
+            }
+          },
+          "missing_as_rejected": {
+            "eer": {
+              "value": -0.02124999999999995,
+              "ci95": [
+                -0.028626421837217676,
+                -0.013654208487494593
+              ]
+            },
+            "fnmr_at_fmr_0.01": {
+              "value": -0.021875,
+              "ci95": [
+                -0.030994023791869805,
+                -0.014769003690036902
+              ]
+            },
+            "measured_fmr_at_fmr_0.01": {
+              "value": 0.0006250000000000006,
+              "ci95": [
+                -0.004391536923223543,
+                0.0025284849880574537
+              ]
+            }
+          }
+        },
+        "S 0.75 cosine - S 0.90 cosine": {
+          "completed_comparisons": {
+            "eer": {
+              "value": -0.001447431397574972,
+              "ci95": [
+                -0.0051213358145314365,
+                0.002114140208313066
+              ]
+            },
+            "fnmr_at_fmr_0.01": {
+              "value": -0.0014474313975749841,
+              "ci95": [
+                -0.005886797575902882,
+                0.0022485006167626198
+              ]
+            },
+            "measured_fmr_at_fmr_0.01": {
+              "value": 0.000446882951653944,
+              "ci95": [
+                -0.004375256355836431,
+                0.0034342830569662635
+              ]
+            }
+          },
+          "missing_as_rejected": {
+            "eer": {
+              "value": -0.02124999999999995,
+              "ci95": [
+                -0.028626421837217676,
+                -0.013654208487494593
+              ]
+            },
+            "fnmr_at_fmr_0.01": {
+              "value": -0.021875,
+              "ci95": [
+                -0.030994023791869805,
+                -0.014769003690036902
+              ]
+            },
+            "measured_fmr_at_fmr_0.01": {
+              "value": 0.0006250000000000006,
+              "ci95": [
+                -0.004391536923223543,
+                0.0025284849880574537
+              ]
+            }
+          }
+        },
+        "S 0.80 cosine - S 0.90 cosine": {
+          "completed_comparisons": {
+            "eer": {
+              "value": -0.001447431397574972,
+              "ci95": [
+                -0.0051213358145314365,
+                0.002114140208313066
+              ]
+            },
+            "fnmr_at_fmr_0.01": {
+              "value": -0.0014474313975749841,
+              "ci95": [
+                -0.005886797575902882,
+                0.0022485006167626198
+              ]
+            },
+            "measured_fmr_at_fmr_0.01": {
+              "value": 0.000446882951653944,
+              "ci95": [
+                -0.004375256355836431,
+                0.0034342830569662635
+              ]
+            }
+          },
+          "missing_as_rejected": {
+            "eer": {
+              "value": -0.02124999999999995,
+              "ci95": [
+                -0.028626421837217676,
+                -0.013654208487494593
+              ]
+            },
+            "fnmr_at_fmr_0.01": {
+              "value": -0.021875,
+              "ci95": [
+                -0.030994023791869805,
+                -0.014769003690036902
+              ]
+            },
+            "measured_fmr_at_fmr_0.01": {
+              "value": 0.0006250000000000006,
+              "ci95": [
+                -0.004391536923223543,
+                0.0025284849880574537
+              ]
+            }
+          }
+        },
+        "S 0.85 cosine - S 0.90 cosine": {
+          "completed_comparisons": {
+            "eer": {
+              "value": -0.0014423500967619685,
+              "ci95": [
+                -0.005118484051297796,
+                0.0021242072483095586
+              ]
+            },
+            "fnmr_at_fmr_0.01": {
+              "value": -0.0014423500967619754,
+              "ci95": [
+                -0.005869346747346403,
+                0.0022581947181670847
+              ]
+            },
+            "measured_fmr_at_fmr_0.01": {
+              "value": 0.000446882951653944,
+              "ci95": [
+                -0.004375256355836431,
+                0.0034342830569662635
+              ]
+            }
+          },
+          "missing_as_rejected": {
+            "eer": {
+              "value": -0.020624999999999963,
+              "ci95": [
+                -0.028053013084341837,
+                -0.013157923837170127
+              ]
+            },
+            "fnmr_at_fmr_0.01": {
+              "value": -0.021249999999999998,
+              "ci95": [
+                -0.03034173514538559,
+                -0.01427555112825052
+              ]
+            },
+            "measured_fmr_at_fmr_0.01": {
+              "value": 0.0006250000000000006,
+              "ci95": [
+                -0.004391536923223543,
+                0.0025284849880574537
+              ]
+            }
+          }
+        }
+      }
+    }
+  },
+  "choice": {
+    "measure": "fnmr_at_fmr_0.01",
+    "treatment": "missing_as_rejected",
+    "threshold": 0.8
+  }
+}

@@ -1,0 +1,341 @@
+{
+  "experiment": "yunet-threshold",
+  "view": "ten-folds",
+  "code": {
+    "commit": "4959dec70a7bf374bed0621d9eb8a96695358ae5",
+    "sources": {
+      "libs/face-analysis/src": "533f37e3eed2acd1085d09e06e9290f8f59594e6",
+      "experiments/src": "034c90eb766dcef995cc000dc11c20d5342faa00",
+      "uv.lock": "77ff6c80a5e52c4cbe3b063a44596b4d07fac76f"
+    }
+  },
+  "environment": {
+    "python": "3.12.16",
+    "libraries": {
+      "numpy": "2.5.5",
+      "onnxruntime": "1.32.0",
+      "opencv-python-headless": "4.14.0.94"
+    },
+    "system": "Linux x86_64",
+    "processor": "AMD Ryzen 5 5600 6-Core Processor"
+  },
+  "models": {
+    "face_detection_yunet_2023mar.onnx": {
+      "name": "YuNet",
+      "version": "2023mar",
+      "filename": "face_detection_yunet_2023mar.onnx",
+      "sha256": "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4",
+      "licence": "MIT",
+      "url": "https://media.githubusercontent.com/media/opencv/opencv_zoo/48b10fa505aeb51fbd127fc60a5c660040e823b7/models/face_detection_yunet/face_detection_yunet_2023mar.onnx"
+    },
+    "face_recognition_sface_2021dec.onnx": {
+      "name": "SFace",
+      "version": "2021dec",
+      "filename": "face_recognition_sface_2021dec.onnx",
+      "sha256": "0ba9fbfa01b5270c96627c4ef784da859931e02f04419c829e83484087c34e79",
+      "licence": "Apache-2.0",
+      "url": "https://media.githubusercontent.com/media/opencv/opencv_zoo/48b10fa505aeb51fbd127fc60a5c660040e823b7/models/face_recognition_sface/face_recognition_sface_2021dec.onnx"
+    }
+  },
+  "dataset": {
+    "name": "LFW, original images",
+    "files": {
+      "lfw.tgz": "055f7d9c632d7370e6fb4afc7468d40f970c34a80d4c6f50ffec63f5a8d536c0",
+      "pairsDevTrain.txt": "1d454dada7dfeca0e7eab6f65dc4e97a6312d44cf142207be28d688be92aabfa",
+      "pairsDevTest.txt": "7cb06600ea8b2814ac26e946201cdb304296262aad67d046a16a7ec85d0ff87c",
+      "pairs.txt": "ea42330c62c92989f9d7c03237ed5d591365e89b3e649747777b70e692dc1592"
+    },
+    "images_sha256": "ef41501396d15f6ebbea52d0a5da5e6280cec022262a98009712d93be9bc8afa",
+    "pairs": 6000,
+    "folds": 10
+  },
+  "settings": {
+    "target_fmrs": [
+      0.01,
+      0.001
+    ],
+    "replicates": 2000,
+    "seed": 20261215
+  },
+  "thresholds": {
+    "default": 0.9,
+    "evaluated": [
+      0.9,
+      0.8
+    ]
+  },
+  "results": {
+    "detection": {
+      "S 0.90": {
+        "images": 7701,
+        "no_face_detected": 70,
+        "no_face_detected_share": 0.009089728606674457,
+        "several_faces_detected": 511,
+        "pairs_not_compared": 115
+      },
+      "S 0.80": {
+        "images": 7701,
+        "no_face_detected": 0,
+        "no_face_detected_share": 0.0,
+        "several_faces_detected": 1175,
+        "pairs_not_compared": 0
+      }
+    },
+    "recognition": {
+      "S 0.90 cosine": {
+        "completed_comparisons": {
+          "pairs_same_person": 2941,
+          "pairs_different_people": 2944,
+          "eer": {
+            "value": 0.011900714042842542,
+            "ci95": [
+              0.007658943918930567,
+              0.015594594938561492
+            ]
+          },
+          "fnmr_at_fmr_0.01": {
+            "value": 0.012240734444066644,
+            "ci95": [
+              0.007058533349915019,
+              0.017136827078917265
+            ]
+          },
+          "measured_fmr_at_fmr_0.01": {
+            "value": 0.010529891304347826,
+            "ci95": [
+              0.009210026995170734,
+              0.013926654088954826
+            ]
+          },
+          "fnmr_at_fmr_0.001": {
+            "value": 0.018361101666099965,
+            "ci95": [
+              0.01009322238430118,
+              0.02904560205309189
+            ]
+          },
+          "measured_fmr_at_fmr_0.001": {
+            "value": 0.0010190217391304348,
+            "ci95": [
+              0.0009842358332257648,
+              0.0040168430890509714
+            ]
+          },
+          "accuracy": {
+            "mean": 0.9909660452602701,
+            "standard_error": 0.0015769104945474515
+          }
+        },
+        "missing_as_rejected": {
+          "pairs_same_person": 3000,
+          "pairs_different_people": 3000,
+          "eer": {
+            "value": 0.028666666666666618,
+            "ci95": [
+              0.021591645952663982,
+              0.036273086050837365
+            ]
+          },
+          "fnmr_at_fmr_0.01": {
+            "value": 0.03166666666666667,
+            "ci95": [
+              0.02364341007136234,
+              0.039268062795642704
+            ]
+          },
+          "measured_fmr_at_fmr_0.01": {
+            "value": 0.010666666666666666,
+            "ci95": [
+              0.009168003692958828,
+              0.013898644741495946
+            ]
+          },
+          "fnmr_at_fmr_0.001": {
+            "value": 0.03766666666666667,
+            "ci95": [
+              0.02722940776038121,
+              0.049584361544500445
+            ]
+          },
+          "measured_fmr_at_fmr_0.001": {
+            "value": 0.001,
+            "ci95": [
+              0.0009640025409655339,
+              0.003952961289917809
+            ]
+          },
+          "accuracy": {
+            "mean": 0.9813333333333334,
+            "standard_error": 0.0028523328117763167
+          }
+        }
+      },
+      "S 0.80 cosine": {
+        "completed_comparisons": {
+          "pairs_same_person": 3000,
+          "pairs_different_people": 3000,
+          "eer": {
+            "value": 0.008000000000000007,
+            "ci95": [
+              0.004635417236034012,
+              0.010915278618354719
+            ]
+          },
+          "fnmr_at_fmr_0.01": {
+            "value": 0.007666666666666666,
+            "ci95": [
+              0.0036015984005728376,
+              0.011066521237486788
+            ]
+          },
+          "measured_fmr_at_fmr_0.01": {
+            "value": 0.010666666666666666,
+            "ci95": [
+              0.00917711879777532,
+              0.013838987302023868
+            ]
+          },
+          "fnmr_at_fmr_0.001": {
+            "value": 0.014333333333333333,
+            "ci95": [
+              0.006429385530762282,
+              0.024408383389427097
+            ]
+          },
+          "measured_fmr_at_fmr_0.001": {
+            "value": 0.001,
+            "ci95": [
+              0.0009640025409655339,
+              0.003952961289917809
+            ]
+          },
+          "accuracy": {
+            "mean": 0.9931666666666665,
+            "standard_error": 0.0013482956777235134
+          }
+        },
+        "missing_as_rejected": {
+          "pairs_same_person": 3000,
+          "pairs_different_people": 3000,
+          "eer": {
+            "value": 0.008000000000000007,
+            "ci95": [
+              0.004635417236034012,
+              0.010915278618354719
+            ]
+          },
+          "fnmr_at_fmr_0.01": {
+            "value": 0.007666666666666666,
+            "ci95": [
+              0.0036015984005728376,
+              0.011066521237486788
+            ]
+          },
+          "measured_fmr_at_fmr_0.01": {
+            "value": 0.010666666666666666,
+            "ci95": [
+              0.00917711879777532,
+              0.013838987302023868
+            ]
+          },
+          "fnmr_at_fmr_0.001": {
+            "value": 0.014333333333333333,
+            "ci95": [
+              0.006429385530762282,
+              0.024408383389427097
+            ]
+          },
+          "measured_fmr_at_fmr_0.001": {
+            "value": 0.001,
+            "ci95": [
+              0.0009640025409655339,
+              0.003952961289917809
+            ]
+          },
+          "accuracy": {
+            "mean": 0.9931666666666665,
+            "standard_error": 0.0013482956777235134
+          }
+        }
+      },
+      "differences": {
+        "S 0.80 cosine - S 0.90 cosine": {
+          "completed_comparisons": {
+            "eer": {
+              "value": -0.0039007140428425346,
+              "ci95": [
+                -0.0075351354210369615,
+                -0.0004940730411697765
+              ]
+            },
+            "fnmr_at_fmr_0.01": {
+              "value": -0.004574067777399978,
+              "ci95": [
+                -0.008775557998062046,
+                -0.0007936117812008115
+              ]
+            },
+            "measured_fmr_at_fmr_0.01": {
+              "value": 0.0001367753623188403,
+              "ci95": [
+                -0.0005245355690516451,
+                0.0014173254855984019
+              ]
+            },
+            "fnmr_at_fmr_0.001": {
+              "value": -0.004027768332766631,
+              "ci95": [
+                -0.008487331834519206,
+                -0.00033819331585990803
+              ]
+            },
+            "measured_fmr_at_fmr_0.001": {
+              "value": -1.9021739130434734e-05,
+              "ci95": [
+                -7.896692930332332e-05,
+                -1.2386682790138358e-05
+              ]
+            }
+          },
+          "missing_as_rejected": {
+            "eer": {
+              "value": -0.02066666666666661,
+              "ci95": [
+                -0.02804533216880221,
+                -0.0145263708214781
+              ]
+            },
+            "fnmr_at_fmr_0.01": {
+              "value": -0.024000000000000004,
+              "ci95": [
+                -0.03131435219792144,
+                -0.01729338473833601
+              ]
+            },
+            "measured_fmr_at_fmr_0.01": {
+              "value": 0.0,
+              "ci95": [
+                -0.0003485962328142057,
+                0.0003372909396686973
+              ]
+            },
+            "fnmr_at_fmr_0.001": {
+              "value": -0.023333333333333334,
+              "ci95": [
+                -0.030677411032324645,
+                -0.017009365389749002
+              ]
+            },
+            "measured_fmr_at_fmr_0.001": {
+              "value": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            }
+          }
+        }
+      }
+    }
+  }
+}
