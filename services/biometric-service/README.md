@@ -1,6 +1,6 @@
 # biometric-service
 
-Stateless face analysis service, reachable only from `access-service` and without database access. Modules:
+Stateless face analysis service, reachable only from `access-service` and without database access. It describes the face in an image; it does not know whose face it is. `access-service` stores the embeddings of enrolled people, compares a new one with them and decides about access. Modules:
 
 - **K** – classical recognition: Haar cascade detection, LBP histogram as the feature vector
 - **S** – neural recognition: network detector, quality check, face embedding
