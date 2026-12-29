@@ -247,26 +247,6 @@
               }
             },
             "description": "`about:blank`: unexpected error."
-          },
-          "503": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "`overloaded`: too many requests are waiting, or no model became free in time. The same request may be sent again after `Retry-After`.",
-            "headers": {
-              "Retry-After": {
-                "description": "Seconds to wait before the next attempt.",
-                "required": true,
-                "schema": {
-                  "minimum": 1,
-                  "type": "integer"
-                }
-              }
-            }
           }
         },
         "summary": "Create Embedding",

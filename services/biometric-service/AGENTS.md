@@ -14,7 +14,7 @@ Run from the repository root, because the build context of the image is the whol
 
 - Never log or return image bytes, embedding values or the message of an unexpected exception. Errors are Problem Details (`problems.py`) and do not repeat anything from the request.
 - Nothing is written to disk: the body is read into memory, so do not use `UploadFile` or forms, which spool large files.
-- The detector is not safe for concurrent use; call an embedder only through the pool (`pool.py`).
+- The detector is not safe for concurrent use; call the embedder only under the lock in `app.py`.
 - `openapi.json` is the contract with access-service. A test fails when it differs from the code. Regenerate it only for a deliberate API change, commit it with that change, and say in the pull request what changed for the client.
 - Keep `operation_id` on every endpoint: it becomes the method name in generated clients.
 - The interactive docs and the live `/openapi.json` endpoint stay off; the service is reachable only from access-service.

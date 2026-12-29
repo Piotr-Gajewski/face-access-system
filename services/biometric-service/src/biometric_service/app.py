@@ -4,19 +4,20 @@ Run it with ``uvicorn biometric_service.app:create_app --factory``. The settings
 variables (``settings.py``); ``BIOMETRIC_MODEL_DIRECTORY`` is required.
 """
 
+import asyncio
 import logging
 import os
 import traceback
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from http import HTTPStatus
 from importlib.metadata import version
 from typing import Annotated, Any, Literal, Protocol
 
 from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, ConfigDict, Field
 
-from biometric_service.pool import ModelPool, PoolBusyError
 from biometric_service.problems import MEDIA_TYPE, Problem, ProblemError, add_problem_handlers
 from biometric_service.settings import Settings
 from face_analysis.decoding import (
@@ -37,7 +38,6 @@ from face_analysis.models import SFACE, YUNET, Model
 
 EMBEDDING_SIZE = 128
 IMAGE_TYPES = ("image/jpeg", "image/png")
-RETRY_AFTER_SECONDS = 1
 
 logger = logging.getLogger(__name__)
 
@@ -134,59 +134,15 @@ _EMBEDDING_PROBLEMS: dict[int | str, dict[str, Any]] = {
         ),
     },
     500: {"model": Problem, "description": "`about:blank`: unexpected error."},
-    503: {
-        "model": Problem,
-        "description": (
-            "`overloaded`: too many requests are waiting, or no model became free in time. "
-            "The same request may be sent again after `Retry-After`."
-        ),
-        "headers": {
-            "Retry-After": {
-                "description": "Seconds to wait before the next attempt.",
-                "required": True,
-                "schema": {"type": "integer", "minimum": 1},
-            }
-        },
-    },
 }
 
 
-def load_face_embedder(settings: Settings) -> Embedder:
-    """Load YuNet and SFace from the model directory."""
-    return FaceEmbedder.load(
-        settings.model_directory,
-        min_face_size=settings.min_face_size,
-        background_ratio=settings.background_face_ratio,
-    )
-
-
-def create_app(
-    settings: Settings | None = None,
-    load_embedder: Callable[[Settings], Embedder] = load_face_embedder,
-) -> FastAPI:
+def create_app(settings: Settings | None = None, embedder: Embedder | None = None) -> FastAPI:
     """Build the application.
 
-    At start, not here, missing settings are read from the environment and ``load_embedder`` is
-    called ``model_pool_size`` times, once for each place in the pool. So the contract can be
-    rendered without weights, while the service does not start without them. Calls of one embedder
-    never overlap.
-
-    ``POST /embeddings`` admits at most ``model_pool_size + max_waiting_requests`` requests at
-    once. A request takes its place before its body is read and keeps it until it is handled,
-    also when it fails or the client disconnects. Two situations give the same 503 ``overloaded``
-    with ``Retry-After``: no place is left, which is answered at once and without reading the
-    body, or no embedder becomes free within ``max_model_wait_seconds``, counted from the end of
-    reading the body.
-
-    When several errors apply, the first of these is the answer:
-
-    1. 422 ``invalid-request``: a parameter
-    2. 415 ``unsupported-image``: the Content-Type header
-    3. 413 ``request-too-large``: the Content-Length header
-    4. 503 ``overloaded``: no place is left
-    5. 413 ``request-too-large``: the bytes that were read
-    6. 503 ``overloaded``: no embedder became free in time
-    7. errors of the image and the face
+    At start, not here, missing arguments are filled in: settings from the environment, the
+    embedder from the model directory. So the contract can be rendered without weights, while the
+    service does not start without them. Calls of the embedder never overlap.
 
     The interactive documentation and the live OpenAPI endpoint are off: the service is reachable
     only from access-service, and the contract is the stored ``openapi.json``.
@@ -196,11 +152,13 @@ def create_app(
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         loaded = settings or Settings.from_environment(os.environ)
         app.state.settings = loaded
-        app.state.pool = ModelPool(
-            [load_embedder(loaded) for _ in range(loaded.model_pool_size)],
-            max_waiting=loaded.max_waiting_requests,
-            max_wait_seconds=loaded.max_model_wait_seconds,
+        app.state.embedder = embedder or FaceEmbedder.load(
+            loaded.model_directory,
+            min_face_size=loaded.min_face_size,
+            background_ratio=loaded.background_face_ratio,
         )
+        # Held on the event loop, so waiting requests do not take threads from /health
+        app.state.lock = asyncio.Lock()
         yield
 
     app = BiometricApp(
@@ -248,17 +206,12 @@ def create_app(
         """
         limits: Settings = app.state.settings
         _require_image_type(request)
-        _require_declared_size(request, limits.max_request_bytes)
-        pool: ModelPool[Embedder] = app.state.pool
-        try:
-            with pool.admit():
-                content = await _read_body(request, limits.max_request_bytes)
-                # Decoding needs a model too, so waiting requests hold only the compressed image
-                result = await pool.run(
-                    lambda embedder: _analyse(embedder, content, limits.max_image_side)
-                )
-        except PoolBusyError:
-            raise _overloaded() from None
+        content = await _read_body(request, limits.max_request_bytes)
+        # Decoding is under the lock too, so waiting requests hold only the compressed image
+        async with app.state.lock:
+            result = await run_in_threadpool(
+                _analyse, app.state.embedder, content, limits.max_image_side
+            )
         return Embedding(
             embedding=result.template.tolist(),
             detection=Detection(confidence=result.confidence, model=_model_version(YUNET)),
@@ -278,42 +231,24 @@ def _require_image_type(request: Request) -> None:
         raise _unsupported(f"the content type must be one of: {', '.join(IMAGE_TYPES)}")
 
 
-def _require_declared_size(request: Request, limit: int) -> None:
-    declared = request.headers.get("content-length", "")
-    if declared.isdecimal() and int(declared) > limit:
-        raise _too_large(limit)
-
-
 async def _read_body(request: Request, limit: int) -> bytes:
-    """Read the body into memory and stop as soon as it is over the limit.
-
-    The bytes are counted, because the Content-Length header may be absent.
-    """
-    body = bytearray()
-    async for chunk in request.stream():
-        if len(body) + len(chunk) > limit:
-            raise _too_large(limit)
-        body += chunk
-    return bytes(body)
-
-
-def _too_large(limit: int) -> ProblemError:
-    return ProblemError(
+    """Read the body into memory and stop as soon as it is over the limit."""
+    too_large = ProblemError(
         HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
         "request-too-large",
         "Request too large",
         f"the limit is {limit} bytes",
     )
-
-
-def _overloaded() -> ProblemError:
-    return ProblemError(
-        HTTPStatus.SERVICE_UNAVAILABLE,
-        "overloaded",
-        "Service overloaded",
-        "too many requests at once",
-        headers={"Retry-After": str(RETRY_AFTER_SECONDS)},
-    )
+    declared = request.headers.get("content-length", "")
+    if declared.isdecimal() and int(declared) > limit:
+        raise too_large
+    # The header may be absent, so the bytes are counted as well
+    body = bytearray()
+    async for chunk in request.stream():
+        if len(body) + len(chunk) > limit:
+            raise too_large
+        body += chunk
+    return bytes(body)
 
 
 def _unsupported(detail: str) -> ProblemError:

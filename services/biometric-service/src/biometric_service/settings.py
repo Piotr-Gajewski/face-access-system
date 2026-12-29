@@ -24,12 +24,6 @@ class Settings(BaseModel):
     min_face_size: float = Field(default=60, gt=0, allow_inf_nan=False)
     # A face smaller than this part of the largest face is background and is ignored
     background_face_ratio: float = Field(default=0.5, gt=0, le=1)
-    # How many images are analysed at once; each place in the pool has its own YuNet and SFace
-    model_pool_size: int = Field(default=2, ge=1)
-    # Requests admitted beyond the pool size; 0 means that no request waits for a model
-    max_waiting_requests: int = Field(default=4, ge=0)
-    # From the end of reading the body until a model is free
-    max_model_wait_seconds: float = Field(default=2, gt=0, allow_inf_nan=False)
 
     @classmethod
     def from_environment(cls, environment: Mapping[str, str]) -> Self:

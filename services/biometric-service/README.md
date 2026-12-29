@@ -21,7 +21,6 @@ The service is an HTTP layer only. The analysis code is the [`face-analysis`](..
 | Path | Content |
 |---|---|
 | `src/biometric_service/app.py` | FastAPI application (`create_app`) and its endpoints |
-| `src/biometric_service/pool.py` | Pool of models with limits on waiting |
 | `src/biometric_service/settings.py` | Settings from environment variables |
 | `src/biometric_service/problems.py` | Errors as Problem Details (RFC 9457) |
 | `openapi.json` | API contract with access-service; a test fails when it differs from the code |
@@ -33,9 +32,9 @@ The service is an HTTP layer only. The analysis code is the [`face-analysis`](..
 `POST /embeddings?variant=S` takes the bytes of one JPEG or PNG image as the request body and returns the SFace embedding of the main face, the detection confidence, and the name and version of both models. The full contract is [`openapi.json`](openapi.json).
 
 - **Which face.** The main face is the largest one, by the shorter side of its box. Much smaller faces are background and are ignored. Another face of similar size is an error, because choosing one would be a guess.
-- **Errors** are Problem Details (RFC 9457). `type` is `urn:face-access-system:biometric-service:` plus `no-face`, `several-faces`, `face-too-small`, `image-dimensions`, `undecodable-image`, `unsupported-image`, `request-too-large`, `overloaded` or `invalid-request`; other errors have `about:blank`. No error repeats anything from the request.
+- **Errors** are Problem Details (RFC 9457). `type` is `urn:face-access-system:biometric-service:` plus `no-face`, `several-faces`, `face-too-small`, `image-dimensions`, `undecodable-image`, `unsupported-image`, `request-too-large` or `invalid-request`; other errors have `about:blank`. No error repeats anything from the request.
 - **Privacy.** The image stays in memory, nothing is written to disk, and logs contain neither image bytes nor embedding values.
-- **Several at a time.** A pool holds `BIOMETRIC_MODEL_POOL_SIZE` pairs of YuNet and SFace; a request borrows one pair only for its own computation. Beyond the pool size, `BIOMETRIC_MAX_WAITING_REQUESTS` more requests are accepted and wait. A request above that is answered at once with 503 `overloaded` and `Retry-After`, before its body is read, so waiting images cannot fill the memory. A request that gets no model within `BIOMETRIC_MAX_MODEL_WAIT_SECONDS` gets the same answer. The time of sending the body is not limited here; that is up to access-service, the only client.
+- **One at a time.** The models are used under a lock, so requests wait for each other (a model pool: #119).
 
 ## Settings
 
@@ -46,9 +45,6 @@ The service is an HTTP layer only. The analysis code is the [`face-analysis`](..
 | `BIOMETRIC_MAX_IMAGE_SIDE` | 1920 | longest side of the image, in pixels |
 | `BIOMETRIC_MIN_FACE_SIZE` | 60 | shorter side of the face box, in pixels of the image that was sent |
 | `BIOMETRIC_BACKGROUND_FACE_RATIO` | 0.5 | faces smaller than this part of the main face are ignored |
-| `BIOMETRIC_MODEL_POOL_SIZE` | 2 | images analysed at once; each place loads its own YuNet and SFace |
-| `BIOMETRIC_MAX_WAITING_REQUESTS` | 4 | requests accepted beyond the pool size; 0 means that nobody waits |
-| `BIOMETRIC_MAX_MODEL_WAIT_SECONDS` | 2 | longest wait for a free model, after the body was read |
 
 The limits are working values, not results of a measurement. The service does not start when a setting is invalid, or a model is missing or has another checksum.
 
