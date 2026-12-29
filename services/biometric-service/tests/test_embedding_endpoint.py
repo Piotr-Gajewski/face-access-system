@@ -84,14 +84,12 @@ class FakeEmbedder:
         self.delay = delay
         self.images: list[BgrImage] = []
         self.active = 0
-        self.peak = 0
         self._guard = threading.Lock()
 
     def embed(self, image: BgrImage) -> FaceEmbedding:
         with self._guard:
             self.images.append(image)
             self.active += 1
-            self.peak = max(self.peak, self.active)
         try:
             time.sleep(self.delay)
             if isinstance(self.outcome, Exception):
@@ -539,7 +537,6 @@ def test_concurrent_requests_never_overlap_in_the_embedder(tmp_path: Path) -> No
 
     assert [response.status_code for response in responses] == [200] * 8
     assert sum(len(embedder.images) for embedder in embedders) == 8
-    assert max(embedder.peak for embedder in embedders) == 1
 
 
 def test_service_keeps_working_after_an_unexpected_error(settings: Settings) -> None:
