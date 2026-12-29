@@ -506,11 +506,12 @@ def test_service_reads_its_settings_from_the_environment_at_start(
     monkeypatch.setenv("BIOMETRIC_BACKGROUND_FACE_RATIO", "0.3")
     monkeypatch.setenv("BIOMETRIC_MAX_IMAGE_SIDE", "64")
     monkeypatch.setenv("BIOMETRIC_MAX_REQUEST_BYTES", str(len(PNG)))
+    monkeypatch.setenv("BIOMETRIC_MODEL_POOL_SIZE", "3")
 
     app = create_app()
     assert loaded == [], "the models are loaded at start, not when the app is built"
     with TestClient(app) as client:
-        assert loaded == [(tmp_path, 42, 0.3)]
+        assert loaded == [(tmp_path, 42, 0.3)] * 3
         assert post(client).status_code == 200
         assert_problem(post(client, encode(".png", noise(65, 10))), 422, "image-dimensions")
         assert_problem(post(client, PNG + b"\0"), 413, "request-too-large")
@@ -521,17 +522,24 @@ def test_service_reads_its_settings_from_the_environment_at_start(
 # Concurrency
 
 
-def test_concurrent_requests_never_overlap_in_the_embedder(settings: Settings) -> None:
-    embedder = FakeEmbedder(delay=0.05)
+def test_concurrent_requests_never_overlap_in_the_embedder(tmp_path: Path) -> None:
+    # Room and time for all requests; test_overload.py tests the limits
+    settings = Settings(model_directory=tmp_path, max_waiting_requests=8, max_model_wait_seconds=60)
+    embedders: list[FakeEmbedder] = []
+
+    def load(_: Settings) -> FakeEmbedder:
+        embedders.append(FakeEmbedder(delay=0.05))
+        return embedders[-1]
+
     with (
-        TestClient(create_app(settings, lambda _: embedder)) as client,
+        TestClient(create_app(settings, load)) as client,
         ThreadPoolExecutor(8) as pool,
     ):
         responses = list(pool.map(lambda _: post(client), range(8)))
 
     assert [response.status_code for response in responses] == [200] * 8
-    assert len(embedder.images) == 8
-    assert embedder.peak == 1
+    assert sum(len(embedder.images) for embedder in embedders) == 8
+    assert max(embedder.peak for embedder in embedders) == 1
 
 
 def test_service_keeps_working_after_an_unexpected_error(settings: Settings) -> None:
