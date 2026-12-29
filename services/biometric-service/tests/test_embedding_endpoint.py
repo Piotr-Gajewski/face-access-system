@@ -696,6 +696,11 @@ def answer_text(response: Response) -> str:
         lambda body, template: str(template.tolist()),
         lambda body, template: json.dumps(template.tolist()),
         lambda body, template: repr(template[-3:].tolist()),
+        lambda body, template: repr(body[:200]),
+        lambda body, template: repr(body[-200:]),
+        lambda body, template: answer_text(Response(500, json={"detail": repr(body)})),
+        lambda body, template: answer_text(Response(500, json={"detail": repr(body[:200])})),
+        lambda body, template: answer_text(Response(500, json={"detail": repr(body[-200:])})),
     ],
 )
 def test_leak_check_finds_bytes_and_values(shown: Callable[[bytes, Template], str]) -> None:
@@ -703,6 +708,233 @@ def test_leak_check_finds_bytes_and_values(shown: Callable[[bytes, Template], st
 
     assert leaks(shown(PNG, template), PNG, template)
     assert leaks("POST /embeddings?variant=S 422 no-face 0.012 s", PNG, template) == []
+
+
+def random_bytes(size: int, seed: int) -> bytes:
+    return np.random.default_rng(seed).integers(0, 256, size, dtype=np.uint8).tobytes()
+
+
+def quoted_text(single_every: int | None, double_at: slice | None) -> bytes:
+    """300 random letters with unprintable bytes and single or double quotes among them."""
+    letters = np.random.default_rng(11).integers(ord("a"), ord("z") + 1, 300, dtype=np.uint8)
+    letters[::5] = 0x89  # or the latin-1 form would be the same as the repr
+    if single_every is not None:
+        letters[::single_every] = ord("'")
+    if double_at is not None:
+        letters[double_at] = ord('"')
+    return letters.tobytes()
+
+
+NO_TEMPLATE: Template = np.zeros(0, dtype=np.float32)
+RANDOM_BODY = random_bytes(300, seed=1)
+
+# The forms of writing that are found wherever the part starts
+ANY_START_FORMS: list[Any] = [
+    pytest.param(repr, id="repr"),
+    pytest.param(lambda part: part.hex(), id="hex"),
+    pytest.param(lambda part: part.hex(" "), id="hex-with-spaces"),
+    pytest.param(lambda part: part.decode("latin-1"), id="latin-1"),
+]
+
+
+def missed_starts(
+    write: Callable[[bytes], str], body: bytes, size: int, starts: range | list[int]
+) -> list[int]:
+    """The starts of the parts of ``size`` bytes that ``leaks`` does not find inside a message."""
+    assert all(0 <= start <= len(body) - size for start in starts)
+    return [
+        start
+        for start in starts
+        if not leaks(f"failed on {write(body[start : start + size])} (0.012 s)", body, NO_TEMPLATE)
+    ]
+
+
+@pytest.mark.parametrize("size", [72, 73, 200])
+@pytest.mark.parametrize("write", ANY_START_FORMS)
+def test_leak_check_finds_a_part_from_any_start(write: Callable[[bytes], str], size: int) -> None:
+    starts = range(len(RANDOM_BODY) - size + 1)
+
+    assert missed_starts(write, RANDOM_BODY, size, starts) == []
+
+
+@pytest.mark.parametrize("write", ANY_START_FORMS)
+def test_leak_check_finds_a_part_from_anywhere_in_a_whole_image(
+    write: Callable[[bytes], str],
+) -> None:
+    last = len(PNG) - 72
+    # 97 is prime, so the starts fall differently on any grid of pieces
+    starts = [*range(0, last, 97), last - 1, last]
+
+    assert missed_starts(write, PNG, 72, starts) == []
+
+
+@pytest.mark.parametrize("length", [72, 73, 95, 96, 97])
+@pytest.mark.parametrize("write", ANY_START_FORMS)
+def test_leak_check_finds_every_part_of_a_short_body(
+    write: Callable[[bytes], str], length: int
+) -> None:
+    assert missed_starts(write, RANDOM_BODY[:length], 72, range(length - 72 + 1)) == []
+
+
+@pytest.mark.parametrize(
+    ("body", "escaped"),
+    [
+        pytest.param(quoted_text(7, None), {False}, id="only-single"),
+        pytest.param(quoted_text(None, slice(None, None, 7)), {False}, id="only-double"),
+        pytest.param(quoted_text(7, slice(3, None, 11)), {True}, id="both-everywhere"),
+        # Parts with the one double quote escape every single quote, also those far from it
+        pytest.param(quoted_text(7, slice(150, 151)), {False, True}, id="one-double"),
+    ],
+)
+def test_leak_check_finds_a_repr_with_and_without_escaped_quotes(
+    body: bytes, escaped: set[bool]
+) -> None:
+    starts = range(len(body) - 72 + 1)
+    assert {"\\'" in repr(body[start : start + 72]) for start in starts} == escaped
+
+    assert missed_starts(repr, body, 72, starts) == []
+
+
+@pytest.mark.parametrize("size", [72, 73, 74, 200])
+def test_leak_check_finds_base64_of_a_part_that_starts_at_a_multiple_of_3(size: int) -> None:
+    starts = range(0, len(RANDOM_BODY) - size + 1, 3)
+
+    assert (
+        missed_starts(lambda part: base64.b64encode(part).decode(), RANDOM_BODY, size, starts) == []
+    )
+
+
+@pytest.mark.parametrize("length", [72, 73, 74, 299, 300])
+def test_leak_check_finds_base64_of_the_whole_body(length: int) -> None:
+    body = RANDOM_BODY[:length]
+
+    assert leaks(base64.b64encode(body).decode(), body, NO_TEMPLATE)
+
+
+@pytest.mark.parametrize(
+    "write",
+    [*ANY_START_FORMS, pytest.param(lambda part: base64.b64encode(part).decode(), id="base64")],
+)
+def test_leak_check_does_not_find_other_bytes(write: Callable[[bytes], str]) -> None:
+    assert leaks(write(random_bytes(300, seed=2)), RANDOM_BODY, NO_TEMPLATE) == []
+
+
+@pytest.mark.parametrize(
+    "text", ["", "b''", "POST /embeddings 422 0.012 s", repr(PNG), PNG.hex(), str(TEMPLATE)]
+)
+def test_leak_check_never_finds_an_empty_body_or_template(text: str) -> None:
+    assert leaks(text, b"", NO_TEMPLATE) == []
+
+
+def test_leak_check_with_an_empty_body_still_finds_the_values_and_the_reverse() -> None:
+    assert leaks(str(TEMPLATE.tolist()), b"", TEMPLATE)
+    assert leaks(repr(PNG), b"", TEMPLATE) == []
+    assert leaks(repr(PNG), PNG, NO_TEMPLATE)
+    assert leaks(str(TEMPLATE.tolist()), PNG, NO_TEMPLATE) == []
+
+
+def json_answer(value: object, *, ensure_ascii: bool = False) -> Response:
+    content = json.dumps(value, ensure_ascii=ensure_ascii).encode()
+    return Response(500, headers={"Content-Type": MEDIA_TYPE}, content=content)
+
+
+# JSON changes its backslashes, its quotes and its control character
+ESCAPED_IN_JSON = "QZXJ \\x89 \\\\ \" ' \n end"
+
+
+@pytest.mark.parametrize("ensure_ascii", [False, True])
+@pytest.mark.parametrize(
+    "value",
+    [
+        pytest.param(ESCAPED_IN_JSON, id="top-level"),
+        pytest.param({"title": "Error", "detail": ESCAPED_IN_JSON}, id="value"),
+        pytest.param({ESCAPED_IN_JSON: None}, id="name"),
+        pytest.param([1, "first", ESCAPED_IN_JSON], id="item"),
+        pytest.param({"errors": [{"loc": ["body", {"input": ESCAPED_IN_JSON}]}]}, id="deep-value"),
+        pytest.param([[{"errors": {ESCAPED_IN_JSON: {"a": 1}}}]], id="deep-name"),
+    ],
+)
+def test_answer_text_has_the_body_as_sent_and_its_strings_decoded(
+    value: object, ensure_ascii: bool
+) -> None:
+    response = json_answer(value, ensure_ascii=ensure_ascii)
+    assert ESCAPED_IN_JSON not in response.text
+
+    text = answer_text(response)
+
+    assert response.text in text
+    assert ESCAPED_IN_JSON in text
+
+
+def test_answer_text_has_every_string() -> None:
+    strings = [f"\\{number}\\" for number in range(8)]
+    a, b, c, d, e, f, g, h = strings
+
+    text = answer_text(json_answer({a: b, c: [d, {e: f}, [g]], h: 1}))
+
+    assert [string for string in strings if string not in text] == []
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        pytest.param(["\\one", "\\two"], id="items"),
+        pytest.param({"\\one": "\\two"}, id="name-and-value"),
+        pytest.param({"a": "\\one", "\\two": 1}, id="value-and-next-name"),
+        pytest.param([["\\one"], ["\\two"]], id="lists"),
+    ],
+)
+def test_answer_text_keeps_strings_apart(value: object) -> None:
+    text = answer_text(json_answer(value))
+
+    assert "\\one\\two" not in text
+    assert "\\two\\one" not in text
+
+
+@pytest.mark.parametrize("content", [b"null", b"true", b"12.5", b"[]", b"{}", b'{"status": 500}'])
+def test_answer_text_accepts_json_with_nothing_to_decode(content: bytes) -> None:
+    assert content.decode() in answer_text(Response(500, content=content))
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        pytest.param(b"", id="empty"),
+        pytest.param(b"Internal Server Error", id="text"),
+        pytest.param(b'{"detail": "b\'\\\\x89', id="truncated-json"),
+        pytest.param(b'{"detail": "x"} {"detail": "y"}', id="two-documents"),
+        pytest.param(PNG, id="not-utf-8"),
+    ],
+)
+@pytest.mark.parametrize("content_type", ["text/plain", MEDIA_TYPE])
+def test_answer_text_of_other_than_json_is_the_body_as_sent(
+    content: bytes, content_type: str
+) -> None:
+    response = Response(500, headers={"Content-Type": content_type}, content=content)
+
+    assert answer_text(response) == response.text
+
+
+@pytest.mark.parametrize("ensure_ascii", [False, True])
+@pytest.mark.parametrize("write", ANY_START_FORMS)
+def test_leak_check_finds_a_part_of_the_image_inside_json(
+    write: Callable[[bytes], str], ensure_ascii: bool
+) -> None:
+    last = len(PNG) - 72
+
+    for start in (0, 1, last // 2, last - 1, last):
+        shown = write(PNG[start : start + 72])
+        for value in ({"detail": shown}, {"errors": [{shown: 1}]}):
+            text = answer_text(json_answer(value, ensure_ascii=ensure_ascii))
+            assert leaks(text, PNG, NO_TEMPLATE), start
+
+
+def test_leak_check_of_an_answer_finds_values_and_nothing_in_a_harmless_one() -> None:
+    problem = {"type": "about:blank", "title": "Internal Server Error", "status": 500}
+
+    assert leaks(answer_text(json_answer({"embedding": TEMPLATE.tolist()})), PNG, TEMPLATE)
+    assert leaks(answer_text(json_answer({"detail": str(TEMPLATE.tolist())})), PNG, TEMPLATE)
+    assert leaks(answer_text(json_answer(problem)), PNG, TEMPLATE) == []
 
 
 BAD_TEMPLATE = unit_vector(127, seed=3)
