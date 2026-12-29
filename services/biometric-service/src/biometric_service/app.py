@@ -4,7 +4,6 @@ Run it with ``uvicorn biometric_service.app:create_app --factory``. The settings
 variables (``settings.py``); ``BIOMETRIC_MODEL_DIRECTORY`` is required.
 """
 
-import asyncio
 import logging
 import os
 import traceback
@@ -15,9 +14,9 @@ from importlib.metadata import version
 from typing import Annotated, Any, Literal, Protocol
 
 from fastapi import FastAPI, HTTPException, Query, Request
-from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, ConfigDict, Field
 
+from biometric_service.pool import ModelPool, PoolBusyError
 from biometric_service.problems import MEDIA_TYPE, Problem, ProblemError, add_problem_handlers
 from biometric_service.settings import Settings
 from face_analysis.decoding import (
@@ -197,9 +196,11 @@ def create_app(
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         loaded = settings or Settings.from_environment(os.environ)
         app.state.settings = loaded
-        app.state.embedder = load_embedder(loaded)
-        # Held on the event loop, so waiting requests do not take threads from /health
-        app.state.lock = asyncio.Lock()
+        app.state.pool = ModelPool(
+            [load_embedder(loaded) for _ in range(loaded.model_pool_size)],
+            max_waiting=loaded.max_waiting_requests,
+            max_wait_seconds=loaded.max_model_wait_seconds,
+        )
         yield
 
     app = BiometricApp(
@@ -247,12 +248,17 @@ def create_app(
         """
         limits: Settings = app.state.settings
         _require_image_type(request)
-        content = await _read_body(request, limits.max_request_bytes)
-        # Decoding is under the lock too, so waiting requests hold only the compressed image
-        async with app.state.lock:
-            result = await run_in_threadpool(
-                _analyse, app.state.embedder, content, limits.max_image_side
-            )
+        _require_declared_size(request, limits.max_request_bytes)
+        pool: ModelPool[Embedder] = app.state.pool
+        try:
+            with pool.admit():
+                content = await _read_body(request, limits.max_request_bytes)
+                # Decoding needs a model too, so waiting requests hold only the compressed image
+                result = await pool.run(
+                    lambda embedder: _analyse(embedder, content, limits.max_image_side)
+                )
+        except PoolBusyError:
+            raise _overloaded() from None
         return Embedding(
             embedding=result.template.tolist(),
             detection=Detection(confidence=result.confidence, model=_model_version(YUNET)),
@@ -272,24 +278,42 @@ def _require_image_type(request: Request) -> None:
         raise _unsupported(f"the content type must be one of: {', '.join(IMAGE_TYPES)}")
 
 
+def _require_declared_size(request: Request, limit: int) -> None:
+    declared = request.headers.get("content-length", "")
+    if declared.isdecimal() and int(declared) > limit:
+        raise _too_large(limit)
+
+
 async def _read_body(request: Request, limit: int) -> bytes:
-    """Read the body into memory and stop as soon as it is over the limit."""
-    too_large = ProblemError(
+    """Read the body into memory and stop as soon as it is over the limit.
+
+    The bytes are counted, because the Content-Length header may be absent.
+    """
+    body = bytearray()
+    async for chunk in request.stream():
+        if len(body) + len(chunk) > limit:
+            raise _too_large(limit)
+        body += chunk
+    return bytes(body)
+
+
+def _too_large(limit: int) -> ProblemError:
+    return ProblemError(
         HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
         "request-too-large",
         "Request too large",
         f"the limit is {limit} bytes",
     )
-    declared = request.headers.get("content-length", "")
-    if declared.isdecimal() and int(declared) > limit:
-        raise too_large
-    # The header may be absent, so the bytes are counted as well
-    body = bytearray()
-    async for chunk in request.stream():
-        if len(body) + len(chunk) > limit:
-            raise too_large
-        body += chunk
-    return bytes(body)
+
+
+def _overloaded() -> ProblemError:
+    return ProblemError(
+        HTTPStatus.SERVICE_UNAVAILABLE,
+        "overloaded",
+        "Service overloaded",
+        "too many requests at once",
+        headers={"Retry-After": str(RETRY_AFTER_SECONDS)},
+    )
 
 
 def _unsupported(detail: str) -> ProblemError:

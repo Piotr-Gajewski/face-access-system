@@ -3,8 +3,12 @@
 All methods are called on one event loop; only the computation runs in a worker thread.
 """
 
+import asyncio
+from collections import deque
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
+
+from fastapi.concurrency import run_in_threadpool
 
 
 class PoolBusyError(Exception):
@@ -21,7 +25,11 @@ class ModelPool[Model]:
     def __init__(
         self, models: Sequence[Model], *, max_waiting: int, max_wait_seconds: float
     ) -> None:
-        raise NotImplementedError
+        self._free = deque(models)
+        # Counts the free models. A semaphore, because it serves waiting requests in order
+        self._available = asyncio.Semaphore(len(models))
+        self._places = len(models) + max_waiting
+        self._max_wait_seconds = max_wait_seconds
 
     @contextmanager
     def admit(self) -> Iterator[None]:
@@ -29,8 +37,13 @@ class ModelPool[Model]:
 
         The place is free again when the block ends, also with an error or a cancellation.
         """
-        raise NotImplementedError
-        yield
+        if self._places == 0:
+            raise PoolBusyError
+        self._places -= 1
+        try:
+            yield
+        finally:
+            self._places += 1
 
     async def run[Result](self, compute: Callable[[Model], Result]) -> Result:
         """Borrow a model, call ``compute`` with it in a worker thread and return the result.
@@ -43,4 +56,21 @@ class ModelPool[Model]:
         the caller is cancelled during the computation, the thread cannot be stopped, so the model
         goes back only after the thread has finished.
         """
-        raise NotImplementedError
+        try:
+            async with asyncio.timeout(self._max_wait_seconds):
+                await self._available.acquire()
+        except TimeoutError:
+            raise PoolBusyError from None
+        model = self._free.popleft()
+
+        def give_back(work: asyncio.Future[Result]) -> None:
+            self._free.append(model)
+            self._available.release()
+            # Marks the error as seen; otherwise asyncio logs it when the caller was cancelled
+            if not work.cancelled():
+                work.exception()
+
+        # A task of its own, so that cancelling the caller does not give the model back too early
+        work = asyncio.ensure_future(run_in_threadpool(compute, model))
+        work.add_done_callback(give_back)
+        return await asyncio.shield(work)
