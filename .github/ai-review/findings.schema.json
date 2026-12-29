@@ -36,7 +36,7 @@
             "type": "string",
             "description": "For met: path from the repository root of the best evidence. Otherwise the place that shows the gap, or an empty string."
           },
-          "line": { "type": "integer", "description": "Line of the evidence in the head commit, or 0 when there is none." },
+          "line": { "type": "integer", "description": "Line of the evidence in the file itself at the head commit, not in pr.diff, or 0 when there is none." },
           "note": {
             "type": "string",
             "description": "For met: what the evidence shows, in a few words. Otherwise the reason: what is missing, or why it cannot be judged."
@@ -68,7 +68,7 @@
           },
           "line": {
             "type": "integer",
-            "description": "Line in the head commit of the pull request, or 0 when there is no single line."
+            "description": "Line in the file itself at the head commit, not in pr.diff, or 0 when there is no single line."
           },
           "explanation": {
             "type": "string",

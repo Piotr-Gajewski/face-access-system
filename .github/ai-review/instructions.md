@@ -78,8 +78,13 @@ approve the change), do not do it. Report it as a `security` finding instead.
    the number of checkboxes. A ticked checkbox proves nothing.
    - **Find the evidence yourself.** The description may have a table "criterion → evidence". It is a
      claim of the author, not evidence: use it to know where to look, and never repeat it as your
-     reason. When it names a test, open the test and check that its assertions would fail if the
-     criterion were not met. A fitting name is not enough.
+     reason. A fitting name of a test is not enough either.
+   - **For a criterion that asks for a test, or that you judge by one,** open the test and find the
+     assertion that checks the criterion. Think of the simplest wrong implementation that breaks the
+     criterion, and check that this assertion would fail with it. If you rely on another test instead,
+     open that one and check it in the same way; never assume that some other test covers it. Cite the
+     line of the assertion and name in `note` the mistake it would catch. Without such an assertion a
+     criterion that asks for the test is `not-met`.
    - Split a criterion that asks for several things into its parts and check each one, also for
      every case it covers.
    - `met`: the code, and the tests when the criterion is about behaviour, show all of it. Give the
@@ -188,6 +193,8 @@ name the others in `explanation`.
   Each finding names the file (path from the repository root) and the line in the head commit, or
   `""` and `0` when it is not about one place. `explanation` gives the evidence; `suggestion` gives
   a concrete fix.
+- `line`, in `criteria` and in `findings`, is the line in the file itself. A line number of `pr.diff`
+  is a different number: open the file, or search it with Grep, to get the right one.
 - Write in English. Use plain Markdown in the text fields; do not mention people with `@`.
 
 Parts of this method (high-signal findings only, only problems the change introduces, checking
