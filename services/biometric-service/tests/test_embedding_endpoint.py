@@ -639,7 +639,25 @@ def needles(body: bytes, template: Template) -> list[str]:
 
 
 def leaks(text: str, body: bytes, template: Template) -> list[str]:
+    """What ``text`` shows of the image ``body`` or of the values of ``template``; empty if nothing.
+
+    Finds every contiguous part of ``body`` of at least 72 bytes, wherever it starts, written as
+    the ``repr`` of bytes, hex with or without spaces, or latin-1. Whether the ``repr`` escapes a
+    quote depends on the other bytes in it; both ways are found. Base64 is found for the whole
+    body and for a part that starts at a multiple of 3. A shorter part may be missed. An empty
+    ``body`` or ``template`` is never found.
+    """
     return [needle for needle in needles(body, template) if needle in text]
+
+
+def answer_text(response: Response) -> str:
+    """The body of the answer to search for leaks: as sent, and every string in its JSON decoded.
+
+    JSON doubles the backslashes of a ``repr``, so ``leaks`` misses it in the body as sent. Strings
+    are taken from any depth, names of members too, and are kept apart from each other. If the body
+    is not JSON, only the body as sent.
+    """
+    raise NotImplementedError
 
 
 @pytest.mark.parametrize(
