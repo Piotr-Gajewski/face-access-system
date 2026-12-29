@@ -8,7 +8,7 @@ import asyncio
 import logging
 import os
 import traceback
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from http import HTTPStatus
 from importlib.metadata import version
@@ -38,6 +38,7 @@ from face_analysis.models import SFACE, YUNET, Model
 
 EMBEDDING_SIZE = 128
 IMAGE_TYPES = ("image/jpeg", "image/png")
+RETRY_AFTER_SECONDS = 1
 
 logger = logging.getLogger(__name__)
 
@@ -134,15 +135,59 @@ _EMBEDDING_PROBLEMS: dict[int | str, dict[str, Any]] = {
         ),
     },
     500: {"model": Problem, "description": "`about:blank`: unexpected error."},
+    503: {
+        "model": Problem,
+        "description": (
+            "`overloaded`: too many requests are waiting, or no model became free in time. "
+            "The same request may be sent again after `Retry-After`."
+        ),
+        "headers": {
+            "Retry-After": {
+                "description": "Seconds to wait before the next attempt.",
+                "required": True,
+                "schema": {"type": "integer", "minimum": 1},
+            }
+        },
+    },
 }
 
 
-def create_app(settings: Settings | None = None, embedder: Embedder | None = None) -> FastAPI:
+def load_face_embedder(settings: Settings) -> Embedder:
+    """Load YuNet and SFace from the model directory."""
+    return FaceEmbedder.load(
+        settings.model_directory,
+        min_face_size=settings.min_face_size,
+        background_ratio=settings.background_face_ratio,
+    )
+
+
+def create_app(
+    settings: Settings | None = None,
+    load_embedder: Callable[[Settings], Embedder] = load_face_embedder,
+) -> FastAPI:
     """Build the application.
 
-    At start, not here, missing arguments are filled in: settings from the environment, the
-    embedder from the model directory. So the contract can be rendered without weights, while the
-    service does not start without them. Calls of the embedder never overlap.
+    At start, not here, missing settings are read from the environment and ``load_embedder`` is
+    called ``model_pool_size`` times, once for each place in the pool. So the contract can be
+    rendered without weights, while the service does not start without them. Calls of one embedder
+    never overlap.
+
+    ``POST /embeddings`` admits at most ``model_pool_size + max_waiting_requests`` requests at
+    once. A request takes its place before its body is read and keeps it until it is handled,
+    also when it fails or the client disconnects. Two situations give the same 503 ``overloaded``
+    with ``Retry-After``: no place is left, which is answered at once and without reading the
+    body, or no embedder becomes free within ``max_model_wait_seconds``, counted from the end of
+    reading the body.
+
+    When several errors apply, the first of these is the answer:
+
+    1. 422 ``invalid-request``: a parameter
+    2. 415 ``unsupported-image``: the Content-Type header
+    3. 413 ``request-too-large``: the Content-Length header
+    4. 503 ``overloaded``: no place is left
+    5. 413 ``request-too-large``: the bytes that were read
+    6. 503 ``overloaded``: no embedder became free in time
+    7. errors of the image and the face
 
     The interactive documentation and the live OpenAPI endpoint are off: the service is reachable
     only from access-service, and the contract is the stored ``openapi.json``.
@@ -152,11 +197,7 @@ def create_app(settings: Settings | None = None, embedder: Embedder | None = Non
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         loaded = settings or Settings.from_environment(os.environ)
         app.state.settings = loaded
-        app.state.embedder = embedder or FaceEmbedder.load(
-            loaded.model_directory,
-            min_face_size=loaded.min_face_size,
-            background_ratio=loaded.background_face_ratio,
-        )
+        app.state.embedder = load_embedder(loaded)
         # Held on the event loop, so waiting requests do not take threads from /health
         app.state.lock = asyncio.Lock()
         yield

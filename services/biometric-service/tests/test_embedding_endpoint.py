@@ -129,7 +129,7 @@ def embedder() -> FakeEmbedder:
 
 @pytest.fixture
 def client(settings: Settings, embedder: FakeEmbedder) -> Iterator[TestClient]:
-    with TestClient(create_app(settings, embedder)) as test_client:
+    with TestClient(create_app(settings, lambda _: embedder)) as test_client:
         yield test_client
 
 
@@ -265,7 +265,7 @@ def test_damaged_image_is_undecodable(
     ],
 )
 def test_face_errors(settings: Settings, error: Exception, name: str) -> None:
-    with TestClient(create_app(settings, FakeEmbedder(error))) as client:
+    with TestClient(create_app(settings, lambda _: FakeEmbedder(error))) as client:
         assert_problem(post(client), 422, name)
 
 
@@ -299,14 +299,14 @@ def test_invalid_parameter_is_named_but_its_value_is_not_repeated(client: TestCl
 
 def test_body_over_the_limit_is_too_large(tmp_path: Path, embedder: FakeEmbedder) -> None:
     settings = Settings(model_directory=tmp_path, max_request_bytes=len(PNG) - 1)
-    with TestClient(create_app(settings, embedder)) as client:
+    with TestClient(create_app(settings, lambda _: embedder)) as client:
         assert_problem(post(client), 413, "request-too-large")
     assert embedder.images == []
 
 
 def test_unexpected_error_hides_its_message(settings: Settings) -> None:
     hidden = "QZXJ-internal-detail"
-    app = create_app(settings, FakeEmbedder(RuntimeError(hidden)))
+    app = create_app(settings, lambda _: FakeEmbedder(RuntimeError(hidden)))
     with TestClient(app, raise_server_exceptions=False) as client:
         response = post(client)
 
@@ -339,7 +339,7 @@ def test_request_size_limit(
 ) -> None:
     settings = Settings(model_directory=tmp_path, max_request_bytes=limit)
     middle = len(PNG) // 2
-    with TestClient(create_app(settings, embedder)) as client:
+    with TestClient(create_app(settings, lambda _: embedder)) as client:
         content: bytes | Iterator[bytes] = iter([PNG[:middle], PNG[middle:]]) if chunked else PNG
         request = client.build_request(
             "POST",
@@ -362,7 +362,7 @@ def test_request_size_limit(
 def test_body_is_not_read_far_beyond_the_limit(tmp_path: Path, embedder: FakeEmbedder) -> None:
     chunk_size, chunks, limit = 64 * 1024, 64, 256 * 1024
     settings = Settings(model_directory=tmp_path, max_request_bytes=limit)
-    app = create_app(settings, embedder)
+    app = create_app(settings, lambda _: embedder)
     read = 0
     sent: list[Message] = []
 
@@ -430,7 +430,7 @@ def test_image_side_limit(
     content_type: str,
 ) -> None:
     settings = Settings(model_directory=tmp_path, max_image_side=64)
-    with TestClient(create_app(settings, embedder)) as client:
+    with TestClient(create_app(settings, lambda _: embedder)) as client:
         response = post(client, encode(extension, noise(height, width)), content_type)
 
     if status == 200:
@@ -523,7 +523,10 @@ def test_service_reads_its_settings_from_the_environment_at_start(
 
 def test_concurrent_requests_never_overlap_in_the_embedder(settings: Settings) -> None:
     embedder = FakeEmbedder(delay=0.05)
-    with TestClient(create_app(settings, embedder)) as client, ThreadPoolExecutor(8) as pool:
+    with (
+        TestClient(create_app(settings, lambda _: embedder)) as client,
+        ThreadPoolExecutor(8) as pool,
+    ):
         responses = list(pool.map(lambda _: post(client), range(8)))
 
     assert [response.status_code for response in responses] == [200] * 8
@@ -533,7 +536,9 @@ def test_concurrent_requests_never_overlap_in_the_embedder(settings: Settings) -
 
 def test_service_keeps_working_after_an_unexpected_error(settings: Settings) -> None:
     embedder = FakeEmbedder(RuntimeError("unexpected"))
-    with TestClient(create_app(settings, embedder), raise_server_exceptions=False) as client:
+    with TestClient(
+        create_app(settings, lambda _: embedder), raise_server_exceptions=False
+    ) as client:
         assert_problem(post(client), 500, "about:blank")
         embedder.outcome = FaceEmbedding(template=TEMPLATE, confidence=0.93)
         # A lock that the error left closed would make this request hang
@@ -595,7 +600,7 @@ def test_request_writes_nothing_to_disk(
     content = encode(".png", noise(700, 700))
     assert len(content) > 1024 * 1024
     embedder = FakeEmbedder(outcome)
-    app = create_app(settings, embedder)
+    app = create_app(settings, lambda _: embedder)
     with (
         TestClient(app, raise_server_exceptions=False) as client,
         write_audit.record() as written,
@@ -689,7 +694,7 @@ def test_neither_logs_nor_errors_contain_the_image_or_the_embedding(
     template = (
         embedder.outcome.template if isinstance(embedder.outcome, FaceEmbedding) else TEMPLATE
     )
-    server = ServerLog(create_app(Settings(model_directory=tmp_path, **limits), embedder))
+    server = ServerLog(create_app(Settings(model_directory=tmp_path, **limits), lambda _: embedder))
 
     with TestClient(server, raise_server_exceptions=False) as client:
         response = post(client, content, content_type)
