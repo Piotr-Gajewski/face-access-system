@@ -644,8 +644,14 @@ def leaks(text: str, body: bytes, template: Template) -> list[str]:
     Finds every contiguous part of ``body`` of at least 72 bytes, wherever it starts, written as
     the ``repr`` of bytes, hex with or without spaces, or latin-1. Whether the ``repr`` escapes a
     quote depends on the other bytes in it; both ways are found. Base64 is found for the whole
-    body and for a part that starts at a multiple of 3. A shorter part may be missed. An empty
-    ``body`` or ``template`` is never found.
+    body and for a part that starts at a multiple of 3. A shorter part may be missed.
+
+    Finds every number in ``text`` that is a value of ``template`` rounded to 6 or more significant
+    digits, in plain or in scientific notation; so also the ``str``, ``repr`` and JSON of the
+    vector. Zeros before the first other digit are not significant. The sign is ignored. A number
+    written with fewer significant digits is never found, so a duration in a log is not a leak.
+
+    An empty ``body`` or ``template`` is never found.
     """
     return [needle for needle in needles(body, template) if needle in text]
 
@@ -653,9 +659,12 @@ def leaks(text: str, body: bytes, template: Template) -> list[str]:
 def answer_text(response: Response) -> str:
     """The body of the answer to search for leaks: as sent, and every string in its JSON decoded.
 
+    As sent means ``response.text`` and also the bytes of the body read as latin-1, because the
+    text has replacement characters in place of bytes that are not valid in its encoding.
+
     JSON doubles the backslashes of a ``repr``, so ``leaks`` misses it in the body as sent. Strings
     are taken from any depth, names of members too, and are kept apart from each other. If the body
-    is not JSON, only the body as sent.
+    is not JSON, only the body as sent, in both readings.
     """
     raise NotImplementedError
 
