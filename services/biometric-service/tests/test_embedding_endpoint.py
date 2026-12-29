@@ -652,14 +652,16 @@ def needles(body: bytes) -> list[str]:
 
 def shown_values(text: str, template: Template) -> list[str]:
     """The numbers in the text that are a value of the embedding, compared as numbers."""
-    values = np.abs(template.astype(np.float64))
+    values = np.abs(template[template != 0].astype(np.float64))
+    # Rounding moves a value by at most half a unit of its last significant digit; a little more is
+    # allowed for the error of floating-point numbers
+    tolerance = 0.501 * 10.0 ** (np.floor(np.log10(values)) - SIGNIFICANT_DIGITS + 1)
     found = []
     for match in NUMBER.finditer(text):
         digits = match[1].replace(".", "").lstrip("0")
         if len(digits) < SIGNIFICANT_DIGITS:
             continue
-        # Rounding to 6 significant digits changes a value by at most 5e-6 of it
-        if np.isclose(values, float(match[0]), rtol=6e-6, atol=0).any():
+        if (np.abs(values - float(match[0])) <= tolerance).any():
             found.append(match[0])
     return found
 
