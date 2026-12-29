@@ -91,7 +91,21 @@ on a technical barrier, so follow the order.
 5. **Merge the tests** into the ticket branch with
    `git merge --no-ff -m "test: ..." <N>-tests` and run them with a time limit:
    `timeout 300 uv run pytest <paths>`.
-6. **Handle the results:**
+6. **Check the subagent's work;** its report is a claim, not proof:
+   - `git diff --stat <sha> <N>-tests` shows changes only in test directories.
+   - In the worktree, where the logic is missing or old, the tests of new
+     behaviour fail, for that reason.
+   - Its transcript shows no command that read the main checkout, another
+     branch or the pull request. If you cannot read the transcript, say so.
+   - Each acceptance criterion has a test, checked against the tests and not
+     the report.
+   - The tests find mistakes in the real implementation: with everything
+     committed, break it in three ways of your own, one at a time, run the
+     tests and undo each break with `git restore <file>`.
+
+   Give the commands and results in the pull request, so that the owner can
+   repeat them. A broken rule goes to the owner, also when the tests look good.
+7. **Handle the results:**
    - A clear bug in the code: fix it and report it.
    - A dispute between a test and the code, or an unclear criterion: the owner
      decides.
@@ -100,10 +114,10 @@ on a technical barrier, so follow the order.
      implementation is not visible, and send the same subagent a message with
      the decision. Merge again. If it can no longer be reached, start a new
      one with the same prompt and the decision.
-7. **Report to the owner** in one short table: failing tests, ambiguities with
+8. **Report to the owner** in one short table: failing tests, ambiguities with
    the interpretation used, criteria without a test. Then one line on the
-   breaks the tests did not find, and one with the subagent's tokens and time.
-8. **Clean up** when the tests are merged and no dispute is open. Ask the
+   breaks the tests did not find, one on the checks of step 6, and one with the subagent's tokens and time.
+9. **Clean up** when the tests are merged and no dispute is open. Ask the
    owner first, then, from the ticket branch: `git worktree remove <worktree>`
    and `git branch -d <N>-tests`. If git refuses, find out why; do not force.
 

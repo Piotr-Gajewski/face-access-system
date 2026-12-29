@@ -29,7 +29,7 @@ An agent that writes both the code and its tests repeats its own wrong assumptio
 
 The plan of each ticket says who writes the tests and why, and the owner approves it with the plan. A test written by the subagent is never changed silently, and the owner settles disputes between a test and the code. The steps are in the [`start-ticket` skill](.claude/skills/start-ticket/SKILL.md).
 
-The separation rests on instructions and a separate working directory, not on a technical barrier. The subagent may also share blind spots with the agent that writes the code, so it does not replace the author's review.
+The separation rests on instructions and a separate working directory, not on a technical barrier. So the report of the subagent is checked, not trusted: among other things, the real implementation is broken on purpose to see whether the tests notice, and the pull request gives the results. The subagent may also share blind spots with the agent that writes the code, so it does not replace the author's review.
 
 ## Local checks
 
