@@ -15,7 +15,7 @@ import time
 import traceback
 from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from http import HTTPStatus
 from pathlib import Path
 from typing import Any
@@ -622,17 +622,26 @@ def test_request_writes_nothing_to_disk(
 # No image bytes and no embedding values in logs or error bodies
 
 
+# A multiple of 3, so that base64 of the whole body contains the base64 of every piece. Any part of
+# 2 * 24 - 1 = 47 bytes or more contains a whole piece, wherever the part starts.
+PIECE = 24
+
+
 def needles(body: bytes, template: Template) -> list[str]:
-    """Ways in which part of the body or of the embedding could show up in text."""
-    start = len(body) // 2 // 3 * 3  # base64 of the whole body contains this slice's base64
-    part = body[start : start + 24]
-    found = [
-        repr(part)[2:-1],
-        part.hex(),
-        part.hex(" "),
-        base64.b64encode(part).decode(),
-        part.decode("latin-1"),
-    ]
+    """Ways in which a piece of the body or a value of the embedding could show up in text."""
+    found = []
+    for start in range(0, len(body) - PIECE + 1, PIECE):
+        piece = body[start : start + PIECE]
+        # Byte by byte, because the repr of the piece may choose other quotes than that of the whole
+        written = "".join(repr(bytes([byte]))[2:-1] for byte in piece)
+        found += [
+            written,
+            written.replace("'", "\\'"),
+            piece.hex(),
+            piece.hex(" "),
+            base64.b64encode(piece).decode(),
+            piece.decode("latin-1"),
+        ]
     for value in template:
         found += [repr(float(value))[:9], str(value)[:9]]
     return [needle for needle in found if len(needle) >= 8]
@@ -657,7 +666,22 @@ def answer_text(response: Response) -> str:
     are taken from any depth, names of members too, and are kept apart from each other. If the body
     is not JSON, only the body as sent.
     """
-    raise NotImplementedError
+    found = [response.text]
+
+    def collect(value: object) -> None:
+        if isinstance(value, str):
+            found.append(value)
+        elif isinstance(value, dict):
+            for name, member in value.items():
+                collect(name)
+                collect(member)
+        elif isinstance(value, list):
+            for item in value:
+                collect(item)
+
+    with suppress(ValueError):
+        collect(response.json())
+    return "\n".join(found)
 
 
 @pytest.mark.parametrize(
@@ -729,10 +753,10 @@ def test_neither_logs_nor_errors_contain_the_image_or_the_embedding(
     logs = caplog.text + captured.out + captured.err + "".join(server.entries)
     assert leaks(logs, content, template) == []
     if response.status_code == 200:
-        assert leaks(response.text, content, np.zeros(0, dtype=np.float32)) == []
+        assert leaks(answer_text(response), content, np.zeros(0, dtype=np.float32)) == []
     else:
         assert response.headers["content-type"].split(";")[0] == MEDIA_TYPE
-        assert leaks(response.text, content, template) == []
+        assert leaks(answer_text(response), content, template) == []
 
 
 class HeldEmbedder(FakeEmbedder):
@@ -778,14 +802,8 @@ def test_neither_logs_nor_the_error_of_an_overloaded_service_contain_the_image(
             embedder.release.set()
         assert working.result().status_code == 200
 
-    problem = assert_problem(response, 503, "overloaded")
+    assert_problem(response, 503, "overloaded")
     captured = capfd.readouterr()
     logs = caplog.text + captured.out + captured.err + "".join(server.entries)
-    # The decoded answer too: JSON escapes the backslashes of a repr
-    answer = response.text + "".join(str(value) for value in problem.values())
-    # leaks() looks for the middle of what it gets, so it gets every piece of the image
-    size = 72
-    for text in (logs, answer):
-        assert leaks(text, PNG, TEMPLATE) == []
-        for start in range(0, len(PNG) - size + 1, size):
-            assert leaks(text, PNG[start : start + size], np.zeros(0, dtype=np.float32)) == []
+    assert leaks(logs, PNG, TEMPLATE) == []
+    assert leaks(answer_text(response), PNG, TEMPLATE) == []
