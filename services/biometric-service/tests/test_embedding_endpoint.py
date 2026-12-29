@@ -8,6 +8,7 @@ import base64
 import json
 import logging
 import os
+import re
 import sys
 import tempfile
 import threading
@@ -626,9 +627,12 @@ def test_request_writes_nothing_to_disk(
 # 2 * 24 - 1 = 47 bytes or more contains a whole piece, wherever the part starts.
 PIECE = 24
 
+NUMBER = re.compile(r"(\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?")
+SIGNIFICANT_DIGITS = 6
 
-def needles(body: bytes, template: Template) -> list[str]:
-    """Ways in which a piece of the body or a value of the embedding could show up in text."""
+
+def needles(body: bytes) -> list[str]:
+    """Ways in which a piece of the body could show up in text."""
     found = []
     for start in range(0, len(body) - PIECE + 1, PIECE):
         piece = body[start : start + PIECE]
@@ -642,9 +646,21 @@ def needles(body: bytes, template: Template) -> list[str]:
             base64.b64encode(piece).decode(),
             piece.decode("latin-1"),
         ]
-    for value in template:
-        found += [repr(float(value))[:9], str(value)[:9]]
-    return [needle for needle in found if len(needle) >= 8]
+    return found
+
+
+def shown_values(text: str, template: Template) -> list[str]:
+    """The numbers in the text that are a value of the embedding, compared as numbers."""
+    values = np.abs(template.astype(np.float64))
+    found = []
+    for match in NUMBER.finditer(text):
+        digits = match[1].replace(".", "").lstrip("0")
+        if len(digits) < SIGNIFICANT_DIGITS:
+            continue
+        # Rounding to 6 significant digits changes a value by at most 5e-6 of it
+        if np.isclose(values, float(match[0]), rtol=6e-6, atol=0).any():
+            found.append(match[0])
+    return found
 
 
 def leaks(text: str, body: bytes, template: Template) -> list[str]:
@@ -662,7 +678,7 @@ def leaks(text: str, body: bytes, template: Template) -> list[str]:
 
     An empty ``body`` or ``template`` is never found.
     """
-    return [needle for needle in needles(body, template) if needle in text]
+    return [needle for needle in needles(body) if needle in text] + shown_values(text, template)
 
 
 def answer_text(response: Response) -> str:
@@ -675,7 +691,7 @@ def answer_text(response: Response) -> str:
     are taken from any depth, names of members too, and are kept apart from each other. If the body
     is not JSON, only the body as sent, in both readings.
     """
-    found = [response.text]
+    found = [response.text, response.content.decode("latin-1")]
 
     def collect(value: object) -> None:
         if isinstance(value, str):
