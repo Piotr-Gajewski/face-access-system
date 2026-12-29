@@ -16,6 +16,20 @@ Closes #
 
 -
 
+## Criterion → evidence
+
+<!--
+One row for each acceptance criterion in the body of the issue. Evidence is the name of a test, a
+command with its result, a measurement with its script, or a place in a file. Otherwise write "not
+met" and the reason, e.g. left for another pull request.
+-->
+
+Tests are in `<file>`.
+
+| Criterion | Evidence |
+|---|---|
+| | |
+
 ## How it was tested
 
 <!-- Commands run, tests added, manual checks. -->

@@ -114,7 +114,9 @@ The first run downloads the hook tools into `~/.cache/pre-commit` and takes a fe
 
 - **When it runs:** when a pull request is opened as ready for review or a draft is marked ready, and again when the owner adds the `ai-review` label. The workflow removes the label afterwards, so adding it again requests the next review. It does not run on every push, to limit usage.
 - **Which model:** Opus, for every pull request. In the test of #114, on the diff of #113, it read the whole change where Sonnet skipped the tests twice, and found a real break of a rule; it used about five times as much. The model is set in one place, at the top of the workflow (`AI_REVIEW_MODEL`), and the comment names it.
-- **The comment** lists the findings by severity: *blocking* (must change before merging), *should fix* and *idea for later*. When there are none, it says so and lists what was checked. Acceptance criteria of the linked issues that the change does not cover are listed separately, as information: a pull request with `Refs #N` may cover part of an issue on purpose.
+- **The comment** lists the findings by severity: *blocking* (must change before merging), *should fix* and *idea for later*. When there are none, it says so and lists what was checked.
+- **A verdict for each acceptance criterion** of the linked issues: *met* with a file and line, *not met* or *cannot be judged* with the reason. The reviewer looks for the evidence itself; the table "criterion → evidence" in the pull request only tells it where to look. *Met* means that the code and the tests show it, not that the tests pass; CI shows that. A criterion counts as *left for later* only when the description says so and the pull request does not close the issue. Everything except *met* is visible at once. The workflow counts the checkboxes in the issues without the model, and the comment says when verdicts are missing or not shown. The reviewer cannot notice that a criterion itself is wrong or missing.
+- **It gets the body of the linked issues, not their comments**, because in a public repository anyone can write a comment. So the body must hold the [current criteria](#definition-of-ready).
 - **It advises; the owner decides.** The review is not a required check and not in `needs` of `ci`. Answer a finding by fixing it, by turning an idea into an issue, or by ignoring it; a finding needs no reply. The author and the reviewer may use related models and share blind spots, so the review does not replace reading the change, tests, CodeQL or SonarQube Cloud.
 - **It reads the whole change.** Every changed file, source code and tests first, then configuration, documentation and generated files; it skips a large, less important file only when it would otherwise run out of turns, and names every skipped file in the comment. Instead of the diff of `uv.lock` it gets the list of added, removed and changed packages from [`scripts/lock-changes.sh`](scripts/lock-changes.sh).
 - **It can only read and comment.** The model runs with a read-only token and only the Read, Grep and Glob tools: no shell, no file edits, no GitHub tools. It returns JSON ([`findings.schema.json`](.github/ai-review/findings.schema.json)); a separate job without a model formats it with [`scripts/format-ai-review.sh`](scripts/format-ai-review.sh) and posts the comment. No job can approve, push or merge.
@@ -218,7 +220,7 @@ A ticket can enter a sprint when:
 - [ ] dependencies and blockers are known
 - [ ] it has an `area:`, a `type:` and a [`risk:`](#risk) label
 
-Acceptance criteria may be added, changed or removed during the work, but always with a comment on the issue that says why.
+Acceptance criteria may be added, changed or removed during the work. The body of the issue always holds the current criteria: edit the body, and say why in a comment. A criterion that is only in a comment does not count, and the [AI reviewer](#ai-review) does not see it.
 
 ### Definition of Done
 

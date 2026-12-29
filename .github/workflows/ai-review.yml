@@ -52,6 +52,7 @@ jobs:
       issues: read
     outputs:
       review: ${{ steps.claude.outputs.structured_output }}
+      criteria_count: ${{ steps.context.outputs.criteria_count }}
     steps:
       # Until the owner creates the secret, the job passes without reviewing.
       - name: Check the token
@@ -78,6 +79,7 @@ jobs:
       # untrusted text: they go only into files, never into shell code or the prompt.
       - name: Collect the pull request context
         if: steps.token.outputs.present == 'true'
+        id: context
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
@@ -93,15 +95,20 @@ jobs:
           git diff --no-color "$BASE_SHA...$HEAD_SHA" -- . ':(exclude)uv.lock' > "$CONTEXT_DIR/pr.diff"
           # Added and deleted lines per path, so the reviewer can plan its reading.
           git diff --numstat "$BASE_SHA...$HEAD_SHA" > "$CONTEXT_DIR/changed-files.txt"
-          # Issues linked with Closes, Fixes, Resolves or Refs #N; at most five.
+          # Issues linked with Closes, Fixes, Resolves or Refs #N. Without their comments, because
+          # anyone can write them: the body holds the current criteria (CONTRIBUTING.md).
           jq -r '.body // ""' "$CONTEXT_DIR/pr.json" \
             | grep -oiE '\b(close[sd]?|fix(e[sd])?|resolve[sd]?|refs?)[[:space:]]+#[0-9]+' \
-            | grep -oE '[0-9]+$' | sort -un | head -n 5 \
+            | grep -oE '[0-9]+$' | sort -un \
             | while read -r issue; do
                 gh issue view "$issue" --repo "$GITHUB_REPOSITORY" --json number,title,body,state \
                   > "$CONTEXT_DIR/issues/$issue.json" || echo "::warning::Could not read issue #$issue"
               done
           ls -l "$CONTEXT_DIR" "$CONTEXT_DIR/issues"
+          # Checkboxes in these issues, so the comment can say when the review skipped a criterion.
+          count=$(find "$CONTEXT_DIR/issues" -name '*.json' -exec jq -r '.body // ""' {} + \
+            | grep -cE '^[[:space:]]*[-*+] \[[ xX]\] ' || true)
+          echo "criteria_count=$count" >> "$GITHUB_OUTPUT"
 
       # A step of its own, because it runs a script from the pull request: it gets no token.
       - name: List the changed packages
@@ -202,6 +209,7 @@ jobs:
       - name: Format the review
         env:
           REVIEW_JSON: ${{ needs.review.outputs.review }}
+          CRITERIA_COUNT: ${{ needs.review.outputs.criteria_count }}
           REPO: ${{ github.repository }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
