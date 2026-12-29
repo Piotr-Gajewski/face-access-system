@@ -715,3 +715,59 @@ def test_neither_logs_nor_errors_contain_the_image_or_the_embedding(
     else:
         assert response.headers["content-type"].split(";")[0] == MEDIA_TYPE
         assert leaks(response.text, content, template) == []
+
+
+class HeldEmbedder(FakeEmbedder):
+    """Works on its image until ``release``."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.started = threading.Event()
+        self.release = threading.Event()
+
+    def embed(self, image: BgrImage) -> FaceEmbedding:
+        self.started.set()
+        assert self.release.wait(5), "the test did not release the embedder"
+        return super().embed(image)
+
+
+@pytest.mark.parametrize("waiting", [0, 1], ids=["no-place-is-left", "no-embedder-in-time"])
+def test_neither_logs_nor_the_error_of_an_overloaded_service_contain_the_image(
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+    capfd: pytest.CaptureFixture[str],
+    waiting: int,
+) -> None:
+    caplog.set_level(logging.DEBUG)
+    embedder = HeldEmbedder()
+    settings = Settings(
+        model_directory=tmp_path,
+        model_pool_size=1,
+        max_waiting_requests=waiting,
+        max_model_wait_seconds=0.1,
+    )
+    server = ServerLog(create_app(settings, lambda _: embedder))
+
+    with (
+        TestClient(server, raise_server_exceptions=False) as client,
+        ThreadPoolExecutor(1) as pool,
+    ):
+        working = pool.submit(post, client)
+        try:
+            assert embedder.started.wait(5)
+            response = post(client)
+        finally:
+            embedder.release.set()
+        assert working.result().status_code == 200
+
+    problem = assert_problem(response, 503, "overloaded")
+    captured = capfd.readouterr()
+    logs = caplog.text + captured.out + captured.err + "".join(server.entries)
+    # The decoded answer too: JSON escapes the backslashes of a repr
+    answer = response.text + "".join(str(value) for value in problem.values())
+    # leaks() looks for the middle of what it gets, so it gets every piece of the image
+    size = 72
+    for text in (logs, answer):
+        assert leaks(text, PNG, TEMPLATE) == []
+        for start in range(0, len(PNG) - size + 1, size):
+            assert leaks(text, PNG[start : start + size], np.zeros(0, dtype=np.float32)) == []
