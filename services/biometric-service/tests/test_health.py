@@ -20,7 +20,7 @@ class UnusedEmbedder:
 
 @pytest.fixture
 def client(tmp_path: Path) -> Iterator[TestClient]:
-    app = create_app(Settings(model_directory=tmp_path), UnusedEmbedder())
+    app = create_app(Settings(model_directory=tmp_path), lambda _: UnusedEmbedder())
     with TestClient(app) as test_client:
         yield test_client
 

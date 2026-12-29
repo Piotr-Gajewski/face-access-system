@@ -31,9 +31,16 @@ class ProblemError(Exception):
     """An error that is answered with Problem Details of type ``TYPE_PREFIX + name``."""
 
     def __init__(
-        self, status: HTTPStatus, name: str, title: str, detail: str | None = None
+        self,
+        status: HTTPStatus,
+        name: str,
+        title: str,
+        detail: str | None = None,
+        *,
+        headers: Mapping[str, str] | None = None,
     ) -> None:
         super().__init__(title)
+        self.headers = headers
         self.problem = Problem(
             type=TYPE_PREFIX + name, title=title, status=int(status), detail=detail
         )
@@ -70,7 +77,7 @@ def _blank(status: int) -> Problem:
 
 def _problem_error(request: Request, error: Exception) -> JSONResponse:
     assert isinstance(error, ProblemError)  # noqa: S101
-    return _respond(error.problem)
+    return _respond(error.problem, error.headers)
 
 
 def _validation_error(request: Request, error: Exception) -> JSONResponse:
