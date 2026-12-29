@@ -17,6 +17,7 @@ import traceback
 from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager, suppress
+from decimal import Decimal
 from http import HTTPStatus
 from pathlib import Path
 from typing import Any
@@ -932,12 +933,57 @@ def test_answer_text_accepts_json_with_nothing_to_decode(content: bytes) -> None
     ],
 )
 @pytest.mark.parametrize("content_type", ["text/plain", MEDIA_TYPE])
-def test_answer_text_of_other_than_json_is_the_body_as_sent(
+def test_answer_text_of_other_than_json_is_only_the_body_as_sent(
     content: bytes, content_type: str
 ) -> None:
     response = Response(500, headers={"Content-Type": content_type}, content=content)
 
-    assert answer_text(response) == response.text
+    text = answer_text(response)
+
+    as_latin_1 = content.decode("latin-1")
+    assert response.text in text
+    assert as_latin_1 in text
+    # At most separators are left without the two readings
+    rest = text.replace(as_latin_1, "").replace(response.text, "")
+    assert [character for character in rest if character.isalnum()] == []
+
+
+@pytest.mark.parametrize("content_type", ["text/plain", "text/plain; charset=ascii", MEDIA_TYPE])
+@pytest.mark.parametrize(
+    "content",
+    [
+        pytest.param("za\u017c\u00f3\u0142\u0107".encode(), id="text"),
+        pytest.param('{"detail": "za\u017c\u00f3\u0142\u0107"}'.encode(), id="json"),
+        pytest.param(b"\xff\x00\xfe\x89", id="not-utf-8"),
+    ],
+)
+def test_answer_text_has_both_readings_of_the_body(content: bytes, content_type: str) -> None:
+    response = Response(500, headers={"Content-Type": content_type}, content=content)
+
+    text = answer_text(response)
+
+    assert response.text in text
+    assert content.decode("latin-1") in text
+
+
+@pytest.mark.parametrize("content_type", ["image/png", "text/plain", MEDIA_TYPE])
+@pytest.mark.parametrize(
+    ("before", "after"),
+    [
+        pytest.param(b"", b"", id="alone"),
+        pytest.param(b"cannot decode ", b" (0.012 s)", id="in-text"),
+        pytest.param(b'{"detail": "', b'"}', id="in-json"),
+    ],
+)
+def test_leak_check_finds_raw_bytes_of_the_image_in_an_answer(
+    before: bytes, after: bytes, content_type: str
+) -> None:
+    last = len(PNG) - 72
+
+    for start in (*range(0, last, 97), last):
+        content = before + PNG[start : start + 72] + after
+        response = Response(500, headers={"Content-Type": content_type}, content=content)
+        assert leaks(answer_text(response), PNG, NO_TEMPLATE), start
 
 
 @pytest.mark.parametrize("ensure_ascii", [False, True])
@@ -958,8 +1004,123 @@ def test_leak_check_of_an_answer_finds_values_and_nothing_in_a_harmless_one() ->
     problem = {"type": "about:blank", "title": "Internal Server Error", "status": 500}
 
     assert leaks(answer_text(json_answer({"embedding": TEMPLATE.tolist()})), PNG, TEMPLATE)
-    assert leaks(answer_text(json_answer({"detail": str(TEMPLATE.tolist())})), PNG, TEMPLATE)
+    assert leaks(answer_text(json_answer({"detail": str(TEMPLATE)})), PNG, TEMPLATE)
     assert leaks(answer_text(json_answer(problem)), PNG, TEMPLATE) == []
+
+
+# Values that are short, that carry when rounded, or that are very small
+EDGE_VALUES: Template = np.array([0.5, 0.1, 1.0, 0.03, 1.2345678e-7, -0.0625], dtype=np.float32)
+
+
+def scientific(value: float, digits: int) -> str:
+    """``value`` rounded to ``digits`` significant digits, such as 2.94693e-02."""
+    return f"{value:.{digits - 1}e}"
+
+
+def plain(value: float, digits: int) -> str:
+    """``value`` rounded to ``digits`` significant digits, such as 0.0294693."""
+    return format(Decimal(scientific(value, digits)), "f")
+
+
+def short_exponent(value: float, digits: int) -> str:
+    """As JavaScript writes it, such as 2.94693e-2."""
+    mantissa, exponent = scientific(value, digits).split("e")
+    return f"{mantissa}e{int(exponent)}"
+
+
+NOTATIONS: list[Any] = [
+    pytest.param(plain, id="plain"),
+    pytest.param(scientific, id="scientific"),
+    pytest.param(lambda value, digits: scientific(value, digits).upper(), id="upper-case"),
+    pytest.param(short_exponent, id="short-exponent"),
+]
+
+
+@pytest.mark.parametrize("digits", [6, 7, 8, 9, 12, 17])
+@pytest.mark.parametrize("write", NOTATIONS)
+@pytest.mark.parametrize("template", [TEMPLATE, EDGE_VALUES], ids=["vector", "edge-values"])
+def test_leak_check_finds_every_value_with_6_or_more_digits(
+    template: Template, write: Callable[[float, int], str], digits: int
+) -> None:
+    missed = [
+        index
+        for index, value in enumerate(template.tolist())
+        if not leaks(f"failed on {write(value, digits)} s", b"", template[index : index + 1])
+    ]
+
+    assert missed == []
+
+
+@pytest.mark.parametrize("digits", [1, 2, 3, 4, 5])
+@pytest.mark.parametrize("write", NOTATIONS)
+@pytest.mark.parametrize("template", [TEMPLATE, EDGE_VALUES], ids=["vector", "edge-values"])
+def test_leak_check_never_finds_a_value_with_fewer_than_6_digits(
+    template: Template, write: Callable[[float, int], str], digits: int
+) -> None:
+    text = " ".join(f"{write(value, digits)} s" for value in template.tolist())
+
+    assert leaks(text, b"", template) == []
+
+
+def test_leak_check_never_finds_a_zero() -> None:
+    template: Template = np.zeros(3, dtype=np.float32)
+
+    assert leaks("0 0.0 0.012 s 0.000000 0.00000000 0.000000e+00", b"", template) == []
+
+
+@pytest.mark.parametrize(
+    "message",
+    ["{}", "[{}]", "[0.5,{},0.5]", "value={}", "float32({})", "it was {}.", '"{}"', "{}s"],
+)
+@pytest.mark.parametrize("write", NOTATIONS)
+def test_leak_check_finds_a_value_next_to_other_characters(
+    write: Callable[[float, int], str], message: str
+) -> None:
+    value = float(TEMPLATE[1])
+
+    assert leaks(message.format(write(value, 6)), b"", TEMPLATE)
+
+
+@pytest.mark.parametrize("write", NOTATIONS)
+def test_leak_check_ignores_the_sign_of_a_value(write: Callable[[float, int], str]) -> None:
+    for value in (float(TEMPLATE.max()), float(TEMPLATE.min())):
+        number = write(abs(value), 6)
+        for sign in ("", "-", "+"):
+            assert leaks(f"{sign}{number}", b"", TEMPLATE), (value > 0, sign)
+
+
+@pytest.mark.parametrize(
+    "write",
+    [
+        pytest.param(str, id="str"),
+        pytest.param(repr, id="repr"),
+        pytest.param(lambda template: str(template.tolist()), id="list"),
+        pytest.param(lambda template: json.dumps(template.tolist()), id="json"),
+        pytest.param(lambda template: " ".join(map(str, template)), id="str-of-values"),
+        pytest.param(lambda template: repr(list(template)), id="repr-of-values"),
+    ],
+)
+def test_leak_check_finds_a_vector_in_either_notation(write: Callable[[Template], str]) -> None:
+    # numpy writes the first in scientific and the second in plain notation
+    assert "e-" in str(TEMPLATE)
+    assert "e-" not in str(BAD_TEMPLATE)
+
+    for template in (TEMPLATE, BAD_TEMPLATE):
+        assert leaks(write(template), b"", template)
+        assert leaks(write(template[-3:]), b"", template)
+
+
+def test_leak_check_does_not_find_other_numbers() -> None:
+    others = unit_vector(128, seed=8).tolist()
+    for value in TEMPLATE.tolist():
+        rounded = Decimal(scientific(value, 6))
+        last_digit = Decimal((0, (1,), int(rounded.as_tuple().exponent)))
+        # The same first 5 digits, or the same digits at another place
+        others += [rounded + 2 * last_digit, rounded.scaleb(-3), rounded.scaleb(3)]
+        others += [f"9{abs(rounded):f}", f"9{scientific(abs(value), 6)}"]
+    text = " ".join(str(other) for other in others)
+
+    assert leaks(text, b"", TEMPLATE) == []
 
 
 BAD_TEMPLATE = unit_vector(127, seed=3)
