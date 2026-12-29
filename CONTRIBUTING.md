@@ -12,12 +12,24 @@ One ticket = one branch = one pull request. Nothing is pushed directly to `main`
 
 1. **Pick a ticket** that is *Ready* on the [project board](https://github.com/users/Piotr-Gajewski/projects/2) and whose dependencies are closed. Move it to *In Progress*.
 2. **Create a branch** linked to the issue: `gh issue develop <number> --checkout`.
-3. **Make small commits** in the [Conventional Commits](#commits) format. Tests are written together with the code, except for [high-risk tickets](#risk).
+3. **Make small commits** in the [Conventional Commits](#commits) format. Tests belong to the same pull request as the code; who writes them is decided in the plan of the ticket ([below](#who-writes-the-tests)).
 4. **Open a draft pull request** with `Closes #<number>` in the description. Say what changed, why, and how it was tested.
 5. **Review:** the author reads every changed file, the required checks `ci` and `pr-title` pass ([Continuous integration](#continuous-integration)) and all review threads are resolved. When the pull request is ready for review, an [AI reviewer](#ai-review) comments on it; its findings are advice.
 6. **Squash merge:** only the repository owner merges. The branch is deleted automatically.
 
 A pull request contains only what its ticket asks for. Anything else becomes a new issue.
+
+### Who writes the tests
+
+An agent that writes both the code and its tests repeats its own wrong assumptions in the tests. So the tests of new or changed behaviour are written by an independent tester, whatever the [risk](#risk): a fresh subagent that gets the acceptance criteria and the contract (docstrings, signatures, API), but not the implementation or the conversation that led to it.
+
+- **Small change:** when the expected result is obvious and one or two tests are enough, the agent that writes the code writes them too. This does not apply to `risk: high`.
+- **Refactoring:** no new tests; the existing ones pass unchanged. Code without tests gets them first, from a subagent.
+- **Nothing to test**, such as documentation or configuration: no tests.
+
+The plan of each ticket says who writes the tests and why, and the owner approves it with the plan. A test written by the subagent is never changed silently, and the owner settles disputes between a test and the code. The steps are in the [`start-ticket` skill](.claude/skills/start-ticket/SKILL.md).
+
+The separation rests on instructions and a separate working directory, not on a technical barrier. The subagent may also share blind spots with the agent that writes the code, so it does not replace the author's review.
 
 ## Local checks
 
@@ -182,7 +194,7 @@ Size says how long a ticket takes; risk says how much damage a mistake in it can
 | `risk: low` | changes that do not affect how the system behaves: documentation, thesis tasks |
 
 - A ticket that fits more than one level gets the highest.
-- **High risk:** the tests are written from the acceptance criteria, in a separate agent session that has not seen the implementation. A session that writes both repeats its own wrong assumptions in the tests.
+- **High risk:** the tests are always written from the acceptance criteria in a separate agent session that has not seen the implementation, also for a small change. A fresh subagent without access to the implementation counts as a separate session ([Who writes the tests](#who-writes-the-tests)).
 - Risk decides how deep the review goes, not whether there is one: the author reads every changed file at every level.
 
 ### Sprints

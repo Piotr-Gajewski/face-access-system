@@ -74,7 +74,7 @@ When you add a component, replace the first paragraph of this section with its c
 ## Working rules
 
 - Report problems outside the ticket instead of fixing them.
-- Tests cover invalid input and failures, not only the happy path. If the ticket is `risk: high`, do not write its tests in the session that writes the code ([Risk](CONTRIBUTING.md#risk)).
+- Tests cover invalid input and failures, not only the happy path. Write the tests of your own code only for a small change with an obvious result, never for `risk: high`; otherwise a fresh subagent writes them ([Who writes the tests](CONTRIBUTING.md#who-writes-the-tests)).
 - Never disable a check or weaken a test to make CI pass.
 - Update documentation in the same pull request as the behaviour it describes.
 - Ask before adding a dependency, a tool or a service.
