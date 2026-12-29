@@ -1,5 +1,53 @@
 # Changelog
 
+## [0.3.0](https://github.com/Piotr-Gajewski/face-access-system/compare/v0.2.0...v0.3.0) (2026-12-29)
+
+
+### Features
+
+* add the model registry and one verified download of the weights ([#133](https://github.com/Piotr-Gajewski/face-access-system/issues/133)) ([e2dd57f](https://github.com/Piotr-Gajewski/face-access-system/commit/e2dd57fcca2e51c81b76e0403ab619c7eef2cd03))
+* **biometric-service:** add the face embedding endpoint for variant S ([#150](https://github.com/Piotr-Gajewski/face-access-system/issues/150)) ([710d7e2](https://github.com/Piotr-Gajewski/face-access-system/commit/710d7e2825051747cddc0ab8e05984c12baede14))
+* **biometric-service:** analyse images with a bounded pool of models ([#154](https://github.com/Piotr-Gajewski/face-access-system/issues/154)) ([7c15422](https://github.com/Piotr-Gajewski/face-access-system/commit/7c15422c87c2ee6f4873f5bc267101d7a3a9ab3e))
+* **experiments:** add the protocol and code of the YuNet threshold experiment ([#136](https://github.com/Piotr-Gajewski/face-access-system/issues/136)) ([d3a757c](https://github.com/Piotr-Gajewski/face-access-system/commit/d3a757ce764c5bf0d013f2a35cc1f319fe6547aa))
+* **face-analysis:** use the YuNet score threshold of 0.8 chosen on LFW ([#145](https://github.com/Piotr-Gajewski/face-access-system/issues/145)) ([5ae0c0b](https://github.com/Piotr-Gajewski/face-access-system/commit/5ae0c0b5bc5dc31bf2c653598a84311bc5c204a6))
+
+
+### Bug Fixes
+
+* **deps:** keep one uv minor line with required-version ([#130](https://github.com/Piotr-Gajewski/face-access-system/issues/130)) ([9afe5e3](https://github.com/Piotr-Gajewski/face-access-system/commit/9afe5e34fa12c6ab6084cc24b679556547388fab))
+* **scripts:** do not end pipes in grep -q in github-setup.sh ([#148](https://github.com/Piotr-Gajewski/face-access-system/issues/148)) ([8803517](https://github.com/Piotr-Gajewski/face-access-system/commit/88035175a2170133c1a347a9ea7db15e9856b9a3))
+
+
+### Documentation
+
+* add model cards for YuNet, SFace and the Haar cascade ([#135](https://github.com/Piotr-Gajewski/face-access-system/issues/135)) ([da91203](https://github.com/Piotr-Gajewski/face-access-system/commit/da91203ae4384cddaf7b9dcea57c3ff8d98d2dea))
+* **experiments:** report the chosen YuNet threshold from the ten folds only ([#138](https://github.com/Piotr-Gajewski/face-access-system/issues/138)) ([00d826c](https://github.com/Piotr-Gajewski/face-access-system/commit/00d826c64ed17559ebbc7ce1ad0eccf7282520f2))
+* **experiments:** say what is reported when the YuNet threshold stays 0.90 ([#140](https://github.com/Piotr-Gajewski/face-access-system/issues/140)) ([4959dec](https://github.com/Piotr-Gajewski/face-access-system/commit/4959dec70a7bf374bed0621d9eb8a96695358ae5))
+* keep the LFW protocol commit and require protocols on main before the run ([#132](https://github.com/Piotr-Gajewski/face-access-system/issues/132)) ([2511e13](https://github.com/Piotr-Gajewski/face-access-system/commit/2511e139a5612a12f4d60929fa1c6135c6618711))
+* link the model download from the experiment instructions ([#134](https://github.com/Piotr-Gajewski/face-access-system/issues/134)) ([7168425](https://github.com/Piotr-Gajewski/face-access-system/commit/7168425b857294d3364e17f1e72d73a56b4f1d9b))
+
+
+### Tests
+
+* **biometric-service:** find any part of the image in logs and errors ([#156](https://github.com/Piotr-Gajewski/face-access-system/issues/156)) ([7d22e04](https://github.com/Piotr-Gajewski/face-access-system/commit/7d22e04258e6edcbd20830caa2666d90fb2b8c9c))
+
+
+### Continuous Integration
+
+* **ai-review:** review every pull request with Opus ([#149](https://github.com/Piotr-Gajewski/face-access-system/issues/149)) ([843ad37](https://github.com/Piotr-Gajewski/face-access-system/commit/843ad375f36da6e08a7c69779e6dd6f9778e774d))
+* bump googleapis/release-please-action from 5.0.2 to 5.0.3 in the github-actions group ([#131](https://github.com/Piotr-Gajewski/face-access-system/issues/131)) ([dfe4b05](https://github.com/Piotr-Gajewski/face-access-system/commit/dfe4b0522b171626616a12efdb0b0aed1de03a21))
+* bump the github-actions group with 2 updates ([#124](https://github.com/Piotr-Gajewski/face-access-system/issues/124)) ([cad3774](https://github.com/Piotr-Gajewski/face-access-system/commit/cad377417d90a287d268602227a00a899fca36d9))
+* bump the github-actions group with 2 updates ([#143](https://github.com/Piotr-Gajewski/face-access-system/issues/143)) ([8952a78](https://github.com/Piotr-Gajewski/face-access-system/commit/8952a78964c0359712c838ae68c91fd0ff8b72d0))
+
+
+### Chores
+
+* add risk labels for tickets and shorten the agent instructions ([#139](https://github.com/Piotr-Gajewski/face-access-system/issues/139)) ([42dc3a3](https://github.com/Piotr-Gajewski/face-access-system/commit/42dc3a3f6e384cd0d1309dd69014b900b03a1b46))
+* bump https://github.com/astral-sh/ruff-pre-commit from v0.17.6 to 0.17.7 in the pre-commit group ([#125](https://github.com/Piotr-Gajewski/face-access-system/issues/125)) ([869e0e3](https://github.com/Piotr-Gajewski/face-access-system/commit/869e0e379350af68cc65238d7ea7e0a78697f1aa))
+* bump https://github.com/astral-sh/uv-pre-commit from 0.13.13 to 0.13.15 in the uv group across 1 directory ([#123](https://github.com/Piotr-Gajewski/face-access-system/issues/123)) ([b8c9d05](https://github.com/Piotr-Gajewski/face-access-system/commit/b8c9d05fc7e1d66e892a05432bea9e5fd9bf68cd))
+* bump the pre-commit group across 1 directory with 3 updates ([#144](https://github.com/Piotr-Gajewski/face-access-system/issues/144)) ([b1fcbfe](https://github.com/Piotr-Gajewski/face-access-system/commit/b1fcbfe35140c205a5f4a41f3bdf1392f2d5971e))
+* let a subagent write the tests independently of the code ([#152](https://github.com/Piotr-Gajewski/face-access-system/issues/152)) ([56abd7e](https://github.com/Piotr-Gajewski/face-access-system/commit/56abd7e12ba89d53b2981ef402516645a632588e))
+
 ## [0.2.0](https://github.com/Piotr-Gajewski/face-access-system/compare/v0.1.1...v0.2.0) (2026-12-20)
 
 
