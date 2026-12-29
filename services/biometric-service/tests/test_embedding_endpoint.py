@@ -549,7 +549,7 @@ def test_service_keeps_working_after_an_unexpected_error(settings: Settings) -> 
     ) as client:
         assert_problem(post(client), 500, "about:blank")
         embedder.outcome = FaceEmbedding(template=TEMPLATE, confidence=0.93)
-        # A lock that the error left closed would make this request hang
+        # That no model is lost, also after many errors, is tested in test_overload.py
         assert post(client).status_code == 200
 
 
