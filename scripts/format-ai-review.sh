@@ -1,13 +1,41 @@
 #!/usr/bin/env bash
 # format-ai-review.sh - turns the JSON of the AI reviewer into the Markdown of a pull request comment.
 #
-#   REVIEW_JSON='{"summary":"...","checked":[],"missing_criteria":[],"findings":[]}' REPO=owner/repo HEAD_SHA=<sha> \
-#     RUN_URL=<url> MODEL=<model> bash scripts/format-ai-review.sh > comment.md
+#   REVIEW_JSON='{"summary":"...","checked":[],"criteria":[],"findings":[]}' CRITERIA_COUNT=0 \
+#     REPO=owner/repo HEAD_SHA=<sha> RUN_URL=<url> MODEL=<model> bash scripts/format-ai-review.sh > comment.md
 #
 # Used by .github/workflows/ai-review.yml (CONTRIBUTING.md, "AI review"). The JSON follows
 # .github/ai-review/findings.schema.json. It is text written by a model that has read the pull
 # request, so it is treated as untrusted data: it comes in through the environment, never as an
 # argument or inside shell code, it is never executed, and the comment cannot mention people.
+#
+# CRITERIA_COUNT is the number of checkboxes in the linked issues, counted without the model: 0 to
+# 9999, without leading zeros. Unset or anything else is wrong usage.
+#
+# The section "### Acceptance criteria" shows `criteria`, one verdict for each acceptance criterion:
+# - Each entry belongs to one group. The groups, in the order shown, with their labels:
+#     Not met                 verdict not-met, left_for_later false
+#     Cannot be judged        verdict cannot-judge
+#     Met, no evidence given  verdict met, but file is blank or line is 0
+#     Left for later          verdict not-met, left_for_later true
+#     Met                     verdict met with a file and a line
+#   left_for_later means something only with not-met; with another verdict it is ignored.
+# - First a line with the size of each group that is not empty, counting also entries that are not
+#   shown: "**1 not met · 1 cannot be judged · 1 met, no evidence given · 1 left for later · 9 met**".
+# - Then one list item for each entry, in the order of the groups and, within a group, of the review:
+#     - **Not met** · #13 the criterion · [`path:12`](link): the note
+#   The place is left out when file is blank, and is linked by the same rules as in a finding.
+#   A blank criterion is shown as "(not stated)". A blank note is left out for the two groups of met,
+#   and shown as "no reason given" for the others. Blank means empty or only whitespace.
+# - The group Met is inside <details> with the summary "Met (9)", the number of entries shown in it.
+#   Every other group is visible without a click.
+# - At most 30 entries are shown, the first ones in that order. When there are more, the section says
+#   "Only 30 of 34 criteria are shown; 4 are not shown."
+# - When there are fewer entries than CRITERIA_COUNT, the section says "The linked issues have 13
+#   checkboxes, but the review gives 11 verdicts: 2 may be missing." It says so also for 0 verdicts.
+# - Without entries and with CRITERIA_COUNT=0 there is no section.
+# - Text is limited to 300 characters for a criterion and 500 for a note, is put on one line, and
+#   cannot mention people or add HTML, e.g. close the <details>.
 #
 # Exit codes: 0 comment printed, 1 the JSON is not a valid review, 2 wrong usage.
 set -euo pipefail
